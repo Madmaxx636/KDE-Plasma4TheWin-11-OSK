@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KDE-Plasma4TheWin-11-OSK
+GenericName=On-Screen Keyboard
+Comment=Windows 11–style touch keyboard with emoji, handwriting and spell check
+Exec=@BINDIR@/kde-plasma4thewin-11-osk --toggle
+Icon=input-keyboard-virtual
+Categories=Utility;Accessibility;
+Keywords=keyboard;osk;on-screen;virtual;touch;tablet;emoji;handwriting;
+StartupNotify=false
+X-KDE-Wayland-VirtualKeyboard=true

@@ -1,0 +1,3 @@
+#!/bin/sh
+# KDE-Plasma4TheWin-11-OSK launcher. Flags: --show --hide --toggle --hidden --settings --version
+PYTHONPATH="@DATADIR@${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m osk.main "$@"

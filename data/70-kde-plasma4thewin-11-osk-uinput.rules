@@ -1,0 +1,2 @@
+# Let the logged-in user create virtual input devices, so the on-screen keyboard can type.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

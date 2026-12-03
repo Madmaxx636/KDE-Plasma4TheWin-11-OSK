@@ -1,0 +1,5 @@
+#!/bin/sh
+# Run straight from this source folder without installing (for development).
+# Flags: --show --hide --toggle --hidden --settings --version
+HERE="$(dirname "$(readlink -f "$0")")"
+cd "$HERE" && exec python3 -m osk.main "$@"

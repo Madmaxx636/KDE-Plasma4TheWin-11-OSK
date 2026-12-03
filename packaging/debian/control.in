@@ -1,0 +1,25 @@
+Package: kde-plasma4thewin-11-osk
+Version: @VERSION@
+Architecture: all
+Maintainer: Madmaxx636 <Madmaxx636@users.noreply.github.com>
+Installed-Size: @SIZE@
+Section: utils
+Priority: optional
+Homepage: https://github.com/Madmaxx636/KDE-Plasma4TheWin-11-OSK
+Depends: python3 (>= 3.10), python3-pyqt6, python3-pyqt6.qtqml, python3-pyqt6.qtquick,
+ qml6-module-qtquick, qml6-module-qtquick-window, qml6-module-qtquick-shapes,
+ qml6-module-qtquick-controls, qml6-module-qtquick-templates, qml6-module-qtqml,
+ qml6-module-qtqml-models, qml6-module-qtmultimedia, qml6-module-org-kde-kirigami,
+ liblayershellqtinterface6, layer-shell-qt
+Recommends: libhunspell-1.7-0, hunspell-en-us | hunspell-dictionary, wamerican | wordlist,
+ libtesseract5, tesseract-ocr-eng, fonts-noto-color-emoji, plasma-desktop-data,
+ libkf6config-bin, libnotify-bin
+Suggests: systemsettings
+Description: Windows 11-style on-screen keyboard for KDE Plasma
+ A touch keyboard for KDE Plasma 6 laid out and styled after the Windows 11
+ touch keyboard. It opens when you tap a text field and types into whatever
+ app you are using.
+ .
+ Features Default, Small, Split, Traditional and Gamepad layouts; emoji,
+ kaomoji, symbols and clipboard history; text suggestions and autocorrect;
+ offline handwriting recognition; themes and key sounds.

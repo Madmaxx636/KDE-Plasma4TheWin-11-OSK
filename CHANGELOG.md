@@ -1,0 +1,29 @@
+# Changelog
+
+All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [1.0.0] - 2026-12-02
+
+The first release: a Windows 11–style touch keyboard for KDE Plasma 6.
+
+### Typing
+- Five layouts: Default, Small (floating), Split, Traditional (with Fn keys) and Gamepad.
+- Opens by itself when you tap a text field, and closes when you leave it. Choose *When using touch*, *Always* or *Never* in settings, or pick it in System Settings → Keyboard → Virtual Keyboard. Number fields open on the `&123` page.
+- Text suggestions in the top bar, autocorrect (press Backspace straight after a correction to undo it), a capital letter at the start of each sentence, and a full stop when you double-tap Space. Uses Hunspell with your system dictionary and learns the words you use.
+- Emoji, accented letters and other symbols are typed straight into the text field through Plasma's input-method connection, so they work in terminals too and with non-US keyboard layouts.
+- Long-press a key for its number or symbol; double-tap Shift for Caps Lock.
+
+### Panels
+- Emoji with categories and search, kaomoji, symbols (punctuation, currency, Latin, geometric, maths, Greek and Cyrillic) and Klipper clipboard history, with recently used items first.
+- Handwriting pad that recognises neat printing offline using Tesseract.
+
+### Look and feel
+- Twelve themes, including gradients, plus keyboard size, key text size and an option to hide key backgrounds.
+- Docked (windows shrink to make room) or floating, dragged by the top bar.
+- Eleven key-sound packs generated on your machine, a volume control, and a Custom pack for your own WAV files.
+- The Meta key shows your distribution's logo.
+- A settings window modelled on Windows' Personalization › Text input page.
+
+### Packages
+- `.deb` for Debian 13 and Ubuntu 25.04 or newer, `.rpm` for Fedora, a package and PKGBUILD for Arch Linux, and a source tarball with a per-user `install.sh`.
+- Packages install a udev rule so the keyboard can type without extra setup.

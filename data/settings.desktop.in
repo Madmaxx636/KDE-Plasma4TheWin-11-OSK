@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Touch Keyboard Settings
+Comment=Theme, size, sounds, typing help, and when the on-screen keyboard opens
+Exec=@BINDIR@/kde-plasma4thewin-11-osk --settings
+Icon=preferences-desktop-keyboard
+Categories=Settings;Accessibility;
+Keywords=keyboard;osk;touch;theme;autocorrect;
+StartupNotify=false

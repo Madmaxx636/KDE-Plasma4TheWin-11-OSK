@@ -1,0 +1,28 @@
+# Maintainer: Madmaxx636 <Madmaxx636@users.noreply.github.com>
+pkgname=kde-plasma4thewin-11-osk
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Windows 11-style on-screen keyboard for KDE Plasma"
+arch=('any')
+url="https://github.com/Madmaxx636/KDE-Plasma4TheWin-11-OSK"
+license=('GPL-3.0-or-later')
+depends=('python' 'python-pyqt6' 'qt6-declarative' 'qt6-multimedia' 'kirigami' 'layer-shell-qt')
+makedepends=('git' 'make')
+optdepends=('hunspell: spell checking and autocorrect'
+            'hunspell-en_us: English dictionary'
+            'words: word completions'
+            'tesseract: handwriting recognition'
+            'tesseract-data-eng: English handwriting'
+            'noto-fonts-emoji: colour emoji'
+            'plasma-desktop: emoji names and search'
+            'kconfig: opening on text fields'
+            'libnotify: error notifications')
+install=$pkgname.install
+source=("$pkgname::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+package() {
+    cd "$srcdir/$pkgname"
+    make install DESTDIR="$pkgdir" PREFIX=/usr
+    install -Dm644 README.md CHANGELOG.md -t "$pkgdir/usr/share/doc/$pkgname/"
+}

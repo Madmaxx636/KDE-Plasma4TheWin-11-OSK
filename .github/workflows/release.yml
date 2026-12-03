@@ -1,0 +1,105 @@
+name: Release
+
+# Push a tag like v1.0.0 (matching VERSION in osk/appinfo.py and a CHANGELOG.md heading) to build
+# every package and publish a GitHub release with the changelog entry and SHA-256 checksums.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Tag must match the app version and have a changelog entry
+        run: |
+          VERSION=$(sed -n 's/^VERSION = "\(.*\)"/\1/p' osk/appinfo.py)
+          test "v$VERSION" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME != v$VERSION"; exit 1; }
+          grep -q "^## \[$VERSION\]" CHANGELOG.md || { echo "no CHANGELOG entry for $VERSION"; exit 1; }
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+  deb:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: packaging/debian/build-deb.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: deb, path: dist/*.deb }
+
+  rpm:
+    needs: version
+    runs-on: ubuntu-latest
+    container: fedora:latest
+    steps:
+      - run: dnf -y install rpm-build make git tar gzip systemd-rpm-macros
+      - uses: actions/checkout@v4
+      - run: packaging/rpm/build-rpm.sh
+      - uses: actions/upload-artifact@v4
+        with: { name: rpm, path: dist/*.rpm }
+
+  arch:
+    needs: version
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - run: pacman -Syu --noconfirm --needed base-devel git
+      - uses: actions/checkout@v4
+      - name: Build as an unprivileged user (makepkg refuses root)
+        run: |
+          useradd -m builder
+          chown -R builder "$GITHUB_WORKSPACE"
+          su builder -c "cd '$GITHUB_WORKSPACE' && packaging/arch/build-arch.sh"
+      - uses: actions/upload-artifact@v4
+        with: { name: arch, path: dist/*.pkg.tar.zst }
+
+  source:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: make dist
+      - uses: actions/upload-artifact@v4
+        with: { name: source, path: dist/*.tar.gz }
+
+  release:
+    needs: [version, deb, rpm, arch, source]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: assets, merge-multiple: true }
+      - name: Checksums and release notes
+        run: |
+          VERSION=${{ needs.version.outputs.version }}
+          cd assets
+          sha256sum * > SHA256SUMS.txt
+          cd ..
+          # this version's CHANGELOG section, without its heading
+          awk -v v="$VERSION" '
+            $0 ~ "^## \\[" v "\\]" { on = 1; next }
+            on && /^## \[/ { exit }
+            on { print }
+          ' CHANGELOG.md > notes.md
+          {
+            echo
+            echo "### SHA-256 checksums"
+            echo
+            echo '```'
+            grep -v SHA256SUMS assets/SHA256SUMS.txt
+            echo '```'
+          } >> notes.md
+          cat notes.md
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/* \
+            --title "KDE-Plasma4TheWin-11-OSK ${{ needs.version.outputs.version }}" \
+            --notes-file notes.md
