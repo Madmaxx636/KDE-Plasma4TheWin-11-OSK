@@ -67,6 +67,18 @@ Item {
             PathLine { x: 9 * icon.u; y: 18.5 * icon.u }
         }
 
+        // Up / Down chevrons
+        ShapePath {
+            strokeColor: icon.name === "up" || icon.name === "down" ? icon.color : "transparent"
+            strokeWidth: icon.sw
+            fillColor: "transparent"
+            capStyle: ShapePath.RoundCap
+            joinStyle: ShapePath.RoundJoin
+            startX: 6 * icon.u; startY: (icon.name === "up" ? 14.5 : 9.5) * icon.u
+            PathLine { x: 12 * icon.u; y: (icon.name === "up" ? 8.5 : 15.5) * icon.u }
+            PathLine { x: 18 * icon.u; y: (icon.name === "up" ? 14.5 : 9.5) * icon.u }
+        }
+
         // Backspace: left-pointing tag with an ×
         ShapePath {
             strokeColor: icon.name === "backspace" ? icon.color : "transparent"

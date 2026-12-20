@@ -1,0 +1,190 @@
+"""Typing behaviour end to end (backend + QML logic) against a fake uinput keyboard."""
+import os
+import unittest
+
+from PyQt6.QtCore import Q_ARG, QMetaObject, QUrl
+from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtQml import QQmlApplicationEngine
+from PyQt6.QtQuick import QQuickWindow  # noqa: F401  (gives the root window its Quick methods)
+
+from osk.main import HERE, Backend
+
+app = QGuiApplication.instance() or QGuiApplication([])
+HUNSPELL = os.path.exists("/usr/share/hunspell/en_US.dic")
+
+
+PUNCT = {"DOT": ".", "COMMA": ",", "SLASH": "/", "SEMICOLON": ";", "APOSTROPHE": "'", "MINUS": "-"}
+
+
+class FakeKbd:
+    def __init__(self):
+        self.log = []
+
+    def tap(self, key, mask=0):
+        self.log.append(("tap", key, mask))
+
+    def key(self, name, down):
+        self.log.append(("down" if down else "up", name))
+
+    def mods(self, mask, down):
+        if mask:
+            self.log.append(("mods", mask, down))
+
+    def text(self):
+        """What the log would type, applying Backspace taps."""
+        out = []
+        for e in self.log:
+            if e[0] == "tap" and e[1] == "BACKSPACE":
+                out and out.pop()
+            elif e[0] == "tap" and e[1] in PUNCT:
+                out.append(PUNCT[e[1]])
+            elif e[0] == "tap" and len(e[1]) == 1:
+                ch = e[1]
+                out.append(ch.upper() if e[2] & 1 else ch.lower())
+                if e[2] & 1 and ch in "1234567890":
+                    out[-1] = ch
+            elif e[0] in ("tap", "down") and e[1] == "SPACE":
+                out.append(" ")
+            elif e[0] == "down" and e[1] == "BACKSPACE":
+                out and out.pop()
+        return "".join(out)
+
+
+@unittest.skipUnless(HUNSPELL, "no en_US Hunspell dictionary")
+class Assist(unittest.TestCase):
+    def setUp(self):
+        self.k = FakeKbd()
+        self.b = Backend(self.k)
+        self.b.settings.clear()
+        self.addCleanup(self._reset_settings)
+
+    def _reset_settings(self):
+        self.b.settings.clear()
+        self.b.settings.sync()
+
+    def word(self, w):
+        for ch in w:
+            self.b.typeText(ch, 0)
+
+    def space(self):
+        self.b.pressKey("SPACE", 0)
+        self.b.releaseKey("SPACE", 0)
+
+    def test_autocorrects_on_space(self):
+        self.word("teh")
+        self.space()
+        self.assertEqual(self.k.text().strip(), "the")
+
+    def test_backspace_undoes_autocorrect_and_it_sticks(self):
+        self.word("recieve")
+        self.space()
+        self.b.pressKey("BACKSPACE", 0)
+        self.b.releaseKey("BACKSPACE", 0)
+        self.assertEqual(self.k.text(), "recieve ")
+        self.assertTrue(self.b.assist.is_known("recieve"))
+
+    def test_double_space_makes_full_stop(self):
+        self.word("hello")
+        self.space()
+        self.space()
+        self.assertEqual(self.k.text(), "hello. ")
+
+    def test_double_space_off(self):
+        self.b.settings.setValue("assistPeriod", False)
+        self.word("hello")
+        self.space()
+        self.space()
+        self.assertEqual(self.k.text(), "hello  ")
+
+    def test_autocorrect_off(self):
+        self.b.settings.setValue("assistAutocorrect", False)
+        self.word("teh")
+        self.space()
+        self.assertEqual(self.k.text().strip(), "teh")
+
+    def test_accepting_a_suggestion(self):
+        self.word("tomor")
+        self.assertIn("tomorrow", self.b.suggestions)
+        self.b.acceptSuggestion(self.b.suggestions.index("tomorrow"))
+        self.assertEqual(self.k.text(), "tomorrow ")
+        self.assertEqual(self.b.suggestions, [])
+
+    def test_sentence_start_requests_shift(self):
+        fired = []
+        self.b.autoShift.connect(lambda: fired.append(1))
+        self.word("ok")
+        self.b.typeText(".", 0)
+        self.space()
+        self.assertTrue(fired)
+
+    def test_shortcuts_pass_through_and_reset_word(self):
+        self.word("hel")
+        self.b.pressKey("C", 2)          # Ctrl+C
+        self.b.releaseKey("C", 2)
+        self.assertEqual(self.b.word, "")
+        self.assertIn(("mods", 2, True), self.k.log)
+
+
+class QmlLogic(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.k = FakeKbd()
+        cls.b = Backend(cls.k)
+        cls.engine = QQmlApplicationEngine()
+        cls.engine.rootContext().setContextProperty("osk", cls.b)
+        cls.engine.load(QUrl.fromLocalFile(os.path.join(HERE, "qml", "Main.qml")))
+        cls.w = cls.engine.rootObjects()[0]
+
+    def call(self, fn, *args):
+        QMetaObject.invokeMethod(self.w, fn, *[Q_ARG("QVariant", a) for a in args])
+
+    def setUp(self):
+        self.w.setProperty("mods", 0)
+        self.w.setProperty("caps", False)
+        self.w.setProperty("autoShiftPending", False)
+        self.k.log.clear()
+
+    def prop(self, name):
+        return self.w.property(name)
+
+    def test_enter_after_sentence_is_not_shift_enter(self):
+        self.b.autoShift.emit()
+        self.assertEqual((self.prop("mods"), self.prop("autoShiftPending")), (1, True))
+        pm = self.prop("passMods")
+        self.call("keyDown", "ENTER", pm)
+        self.call("keyUp", "ENTER", pm)
+        self.assertFalse([e for e in self.k.log if e[0] == "mods"])
+        self.assertEqual(self.prop("mods"), 1)               # still capitalising the next sentence
+
+    def test_automatic_shift_capitalises_one_letter(self):
+        self.b.autoShift.emit()
+        self.call("activate", {"c": "a"})
+        self.assertIn(("tap", "A", 1), self.k.log)
+        self.assertEqual(self.prop("mods"), 0)
+
+    def test_tapping_shift_cancels_automatic_shift(self):
+        self.b.autoShift.emit()
+        self.call("modTapped", 1)
+        self.assertEqual(self.prop("mods"), 0)
+
+    def test_ctrl_is_one_shot_and_sent(self):
+        self.call("modTapped", 2)
+        self.call("activate", {"c": "c"})
+        self.assertIn(("tap", "C", 2), self.k.log)
+        self.assertEqual(self.prop("mods"), 0)
+
+    def test_double_tap_shift_is_caps_lock(self):
+        self.call("modTapped", 1)
+        self.call("modTapped", 1)
+        self.assertTrue(self.prop("caps"))
+        self.call("modTapped", 1)
+        self.assertFalse(self.prop("caps"))
+
+    def test_key_size_follows_the_shorter_screen_side(self):
+        s = QGuiApplication.primaryScreen().size()
+        scale = self.prop("sizeScale")
+        self.assertEqual(self.prop("keyH"), round(min(s.width(), s.height()) * 0.07 * scale))
+
+
+if __name__ == "__main__":
+    unittest.main()

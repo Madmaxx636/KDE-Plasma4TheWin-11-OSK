@@ -56,11 +56,11 @@ var full = {
             [{ c: ";", s: ":" }, { c: "'", s: "\"" }, { k: "ENTER", label: "Enter", w: 2.5, align: "right" }]),
         [{ mod: 1, label: "Shift", w: 2.5 }].concat(letters("zxcvbnm"),
             [{ c: ",", s: "<" }, { c: ".", s: ">" }, { c: "/", s: "?" },
-             { k: "UP", icon: "arrow-up", fk: "PAGEUP", fl: "PgUp" }, { mod: 1, label: "Shift", w: 2, align: "right" }]),
+             { k: "UP", glyph: "up", fk: "PAGEUP", fl: "PgUp" }, { mod: 1, label: "Shift", w: 2, align: "right" }]),
         [{ mod: 2, label: "Ctrl" }, { cmd: "fn", label: "Fn" }, { mod: 8, meta: true },
          { mod: 4, label: "Alt" }, { cmd: "emoji", label: "☺\uFE0E" }, { k: "SPACE", w: 4.5, light: true },
          { mod: 4, label: "Alt" }, { mod: 2, label: "Ctrl" },
-         { k: "LEFT", label: "‹", fk: "HOME", fl: "Home" }, { k: "DOWN", icon: "arrow-down", fk: "PAGEDOWN", fl: "PgDn" },
+         { k: "LEFT", label: "‹", fk: "HOME", fl: "Home" }, { k: "DOWN", glyph: "down", fk: "PAGEDOWN", fl: "PgDn" },
          { k: "RIGHT", label: "›", fk: "END", fl: "End" }, { cmd: "settings", label: "ENG" }]
     ]
 };

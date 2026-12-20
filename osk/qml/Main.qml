@@ -67,7 +67,7 @@ Window {
                                 : layoutName === "split" ? (symbolsMode ? L.symbols : L.split)
                                 : layoutName === "gamepad" ? (symbolsMode ? L.gamepadSymbols : L.gamepad)
                                 : (symbolsMode ? L.symbols : L.touch)
-    readonly property real keyH: Math.round(Screen.height * (isFull ? 0.06 : isSmall ? 0.052 : 0.07) * sizeScale)
+    readonly property real keyH: Math.round(Math.min(Screen.width, Screen.height) * (isFull ? 0.06 : isSmall ? 0.052 : 0.07) * sizeScale)
     readonly property real gap: Math.max(3, Math.round(keyH * 0.07))
     readonly property real radius: Math.round(keyH * 0.08)
     readonly property real barH: Math.round(keyH * (isSmall ? 0.6 : 0.5))
