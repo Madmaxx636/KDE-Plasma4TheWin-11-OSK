@@ -108,7 +108,7 @@ class Backend(QObject):
         self.window = None
         self.shell = None
         self.settings = QSettings(appinfo.PKG, appinfo.PKG)
-        self.us_layout = system.keyboard_layout_is_us()
+        self._us_checked, self._us = 0.0, True
         self._emoji, self._emoji_index = data.load_emoji()
         self._symbols = data.load_symbols()
         try:
@@ -133,6 +133,14 @@ class Backend(QObject):
         self.last_input = 0.0
         self.swallowed = set()       # keys whose press we handled ourselves
         self.press_time = {}
+
+    @property
+    def us_layout(self):
+        """Whether the active keyboard layout is US; re-read every few seconds so switching layouts works."""
+        now = time.monotonic()
+        if now - self._us_checked > 5:
+            self._us, self._us_checked = system.keyboard_layout_is_us(), now
+        return self._us
 
     def attach_im(self, im):
         self.im = im

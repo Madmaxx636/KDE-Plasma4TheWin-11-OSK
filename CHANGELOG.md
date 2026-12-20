@@ -2,6 +2,19 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] - 2026-12-20
+
+### Added
+- **Win+Ctrl+O** shows and hides the keyboard, the same shortcut Windows uses. You can change it in System Settings → Shortcuts.
+- A proper application icon, in place of a generic keyboard icon.
+- An automated test suite (`make test`) covering typing help, the Plasma input-method protocol, key maps, layouts, themes, sounds and settings migration. It now runs on every push and before every release.
+
+### Fixed
+- Switching keyboard layouts while the keyboard was running kept typing the old layout's letters until it was restarted.
+
+### Changed
+- GitHub Actions workflows use current action versions, which removes the Node.js 20 deprecation warnings.
+
 ## [1.0.0] - 2026-12-02
 
 The first release: a Windows 11–style touch keyboard for KDE Plasma 6.

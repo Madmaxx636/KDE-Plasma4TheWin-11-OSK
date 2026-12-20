@@ -58,6 +58,8 @@ udevadm trigger --sysname-match=uinput >/dev/null 2>&1 || :
 %{_datadir}/%{name}/
 %{_datadir}/applications/io.github.madmaxx636.Plasma4TheWin11OSK.desktop
 %{_datadir}/applications/io.github.madmaxx636.Plasma4TheWin11OSK.Settings.desktop
+%{_datadir}/icons/hicolor/scalable/apps/%{name}.svg
+%{_datadir}/kglobalaccel/io.github.madmaxx636.Plasma4TheWin11OSK.desktop
 %{_metainfodir}/io.github.madmaxx636.Plasma4TheWin11OSK.metainfo.xml
 %{_udevrulesdir}/70-%{name}-uinput.rules
 %{_modulesloaddir}/%{name}.conf

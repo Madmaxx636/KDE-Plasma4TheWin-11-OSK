@@ -15,7 +15,7 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - id: v
         name: Tag must match the app version and have a changelog entry
         run: |
@@ -24,56 +24,64 @@ jobs:
           grep -q "^## \[$VERSION\]" CHANGELOG.md || { echo "no CHANGELOG entry for $VERSION"; exit 1; }
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-  deb:
+  test:
     needs: version
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+      - run: sudo apt-get update && sudo apt-get install -y desktop-file-utils appstream python3-pyqt6 libhunspell-1.7-0 hunspell-en-us wamerican nodejs
+      - run: make check
+
+  deb:
+    needs: [version, test]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
       - run: packaging/debian/build-deb.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: deb, path: dist/*.deb }
 
   rpm:
-    needs: version
+    needs: [version, test]
     runs-on: ubuntu-latest
     container: fedora:latest
     steps:
       - run: dnf -y install rpm-build make git tar gzip systemd-rpm-macros
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: packaging/rpm/build-rpm.sh
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: rpm, path: dist/*.rpm }
 
   arch:
-    needs: version
+    needs: [version, test]
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
       - run: pacman -Syu --noconfirm --needed base-devel git
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build as an unprivileged user (makepkg refuses root)
         run: |
           useradd -m builder
           chown -R builder "$GITHUB_WORKSPACE"
           su builder -c "cd '$GITHUB_WORKSPACE' && packaging/arch/build-arch.sh"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: arch, path: dist/*.pkg.tar.zst }
 
   source:
-    needs: version
+    needs: [version, test]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: make dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with: { name: source, path: dist/*.tar.gz }
 
   release:
     needs: [version, deb, rpm, arch, source]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with: { path: assets, merge-multiple: true }
       - name: Checksums and release notes
         run: |

@@ -16,6 +16,8 @@ BINDIR         ?= $(PREFIX)/bin
 DATAROOTDIR    ?= $(PREFIX)/share
 DATADIR        ?= $(DATAROOTDIR)/$(PKG)
 APPSDIR        ?= $(DATAROOTDIR)/applications
+ICONDIR        ?= $(DATAROOTDIR)/icons/hicolor/scalable/apps
+ACCELDIR       ?= $(DATAROOTDIR)/kglobalaccel
 METAINFODIR    ?= $(DATAROOTDIR)/metainfo
 # udev and modules-load only read /usr/lib and /etc, whatever PREFIX is
 UDEVRULESDIR   ?= /usr/lib/udev/rules.d
@@ -24,7 +26,7 @@ INSTALL_SYSTEM ?= yes
 
 BUILD := build
 
-.PHONY: all build install uninstall check dist clean
+.PHONY: all build install uninstall check test dist clean
 
 all: build
 
@@ -53,6 +55,9 @@ install: build
 	install -m 644 osk/qml/*.qml osk/qml/*.js $(DESTDIR)$(DATADIR)/osk/qml/
 	install -m 755 $(BUILD)/$(PKG) $(DESTDIR)$(BINDIR)/$(PKG)
 	install -m 644 $(BUILD)/$(APPID).desktop $(BUILD)/$(APPID).Settings.desktop $(DESTDIR)$(APPSDIR)/
+	install -d $(DESTDIR)$(ICONDIR) $(DESTDIR)$(ACCELDIR)
+	install -m 644 data/icons/$(PKG).svg $(DESTDIR)$(ICONDIR)/
+	install -m 644 $(BUILD)/$(APPID).desktop $(DESTDIR)$(ACCELDIR)/   # lets Plasma register the Meta+Ctrl+O shortcut
 ifeq ($(INSTALL_SYSTEM),yes)
 	install -d $(DESTDIR)$(METAINFODIR) $(DESTDIR)$(UDEVRULESDIR) $(DESTDIR)$(MODULESLOADDIR)
 	install -m 644 $(BUILD)/$(APPID).metainfo.xml $(DESTDIR)$(METAINFODIR)/
@@ -64,12 +69,16 @@ uninstall:
 	rm -rf $(DESTDIR)$(DATADIR)
 	rm -f $(DESTDIR)$(BINDIR)/$(PKG)
 	rm -f $(DESTDIR)$(APPSDIR)/$(APPID).desktop $(DESTDIR)$(APPSDIR)/$(APPID).Settings.desktop
+	rm -f $(DESTDIR)$(ICONDIR)/$(PKG).svg $(DESTDIR)$(ACCELDIR)/$(APPID).desktop
 ifeq ($(INSTALL_SYSTEM),yes)
 	rm -f $(DESTDIR)$(METAINFODIR)/$(APPID).metainfo.xml
 	rm -f $(DESTDIR)$(UDEVRULESDIR)/70-$(PKG)-uinput.rules $(DESTDIR)$(MODULESLOADDIR)/$(PKG).conf
 endif
 
-check: build
+test:
+	python3 -m unittest discover -s tests -t . -v
+
+check: build test
 	python3 -m py_compile osk/*.py
 	desktop-file-validate $(BUILD)/$(APPID).desktop $(BUILD)/$(APPID).Settings.desktop
 	appstreamcli validate --no-net --explain $(BUILD)/$(APPID).metainfo.xml
