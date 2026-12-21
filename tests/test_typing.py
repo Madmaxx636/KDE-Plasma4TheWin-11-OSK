@@ -2,6 +2,12 @@
 import os
 import unittest
 
+try:   # the Qt Quick bindings are optional on CI machines
+    import PyQt6.QtQml  # noqa: F401
+    import PyQt6.QtQuick  # noqa: F401
+except ImportError:
+    raise unittest.SkipTest("PyQt6 QtQml/QtQuick not installed")
+
 from PyQt6.QtCore import Q_ARG, QMetaObject, QUrl
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlApplicationEngine
