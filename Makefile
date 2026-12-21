@@ -26,7 +26,7 @@ INSTALL_SYSTEM ?= yes
 
 BUILD := build
 
-.PHONY: all build install uninstall check test dist clean
+.PHONY: all build install uninstall check test test-sway dist clean
 
 all: build
 
@@ -77,6 +77,12 @@ endif
 
 test:
 	python3 -m unittest discover -s tests -t . -v
+
+# Real-compositor test: headless Sway in a container (needs podman, or CONTAINER=docker, and /dev/uinput)
+test-sway:
+	$${CONTAINER:-podman} build -q -t osk-sway tests/sway
+	$${CONTAINER:-podman} run --rm --device /dev/uinput -v "$(CURDIR):/w:ro" -v "$(CURDIR)/tests/sway:/t:ro" \
+	    osk-sway dbus-run-session -- bash /t/run.sh
 
 check: build test
 	python3 -m py_compile osk/*.py

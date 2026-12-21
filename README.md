@@ -38,7 +38,9 @@ This is an independent project. It isn't affiliated with or endorsed by Microsof
 
 ## Requirements
 
-KDE Plasma 6 on Wayland. That means Debian 13, Ubuntu/Kubuntu 25.04, KDE neon, Fedora 40, Arch Linux, openSUSE Tumbleweed, or newer. It also runs on X11, but there it can't reserve screen space or open on text fields.
+**KDE Plasma 6** on Wayland (Debian 13, Ubuntu/Kubuntu 25.04, KDE neon, Fedora 40, Arch Linux, openSUSE Tumbleweed, or newer) is the fully supported setup.
+
+It also works on **Sway, Hyprland, labwc and other wlroots desktops** (see below). On X11 it runs but can't reserve screen space or open on text fields. On GNOME it isn't usable: GNOME can't keep a window from taking focus, and it has its own built-in keyboard.
 
 ## Install
 
@@ -78,6 +80,22 @@ After installing, log out and back in once, so the access rule for `/dev/uinput`
 Command line: `kde-plasma4thewin-11-osk [--show | --hide | --toggle | --settings | --hidden | --version]`. Bind `kde-plasma4thewin-11-osk --toggle` to a shortcut in System Settings → Shortcuts if you like.
 
 Apps need Wayland text-input support to open the keyboard automatically, which Qt, GTK, Firefox and most native apps have. Chromium and Electron apps need the `--enable-wayland-ime` flag.
+
+### Sway, Hyprland, labwc and other wlroots desktops
+
+Typing works out of the box once your user can write to `/dev/uinput` (the packages set this up; log out and in once). To also open the keyboard when you tap a text field, start it with your compositor and turn the option on:
+
+```sh
+# Sway (~/.config/sway/config)
+exec kde-plasma4thewin-11-osk --hidden --input-method
+bindsym $mod+Ctrl+o exec kde-plasma4thewin-11-osk --toggle
+
+# Hyprland (~/.config/hypr/hyprland.conf)
+exec-once = kde-plasma4thewin-11-osk --hidden --input-method
+bind = SUPER CTRL, O, exec, kde-plasma4thewin-11-osk --toggle
+```
+
+`--input-method` is remembered, and you can switch it off again under *Show the touch keyboard* in settings. This needs a compositor with `zwp_input_method_v2`; only one input method can run per seat, so stop other on-screen keyboards or IMEs (squeekboard, fcitx5…) first.
 
 ## Tips
 
@@ -122,6 +140,7 @@ Pick **Custom** under Sounds, then put WAV files in `~/.config/kde-plasma4thewin
 
 - Key labels follow the US layout. With another layout active, letters are typed correctly when the keyboard opens on text fields, but the labels don't change.
 - There's no grammar checking. Apps with their own checker (LibreOffice, Firefox, KDE apps) still underline mistakes.
+- On Sway, if the only window with a text field closes and nothing else has focus, Sway doesn't tell input methods the field is gone, so the keyboard stays up. Use the hide button.
 - Handwriting recognition is built for printed text, so joined-up cursive often isn't recognised.
 - Voice typing and GIF search from Windows aren't included.
 
@@ -132,6 +151,8 @@ make check                          # validate Python, desktop and AppStream fil
 packaging/debian/build-deb.sh       # .deb
 packaging/rpm/build-rpm.sh          # .rpm (inside Fedora)
 packaging/arch/build-arch.sh        # Arch package (inside Arch, as a normal user)
+make test                           # unit tests (no display needed)
+make test-sway                      # integration test against headless Sway in a container
 make dist                           # source tarball
 ```
 

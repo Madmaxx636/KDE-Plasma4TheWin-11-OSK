@@ -79,7 +79,7 @@ Window {
         property real indent: 62
         default property alias control: slot.data
         width: parent ? parent.width : 0
-        height: Math.max(62, slot.childrenRect.height + 20)
+        height: visible ? Math.max(62, slot.childrenRect.height + 20) : 0
         Rectangle { width: parent.width; height: 1; color: page.divider }
         Column {
             x: row.indent
@@ -360,11 +360,12 @@ Window {
                     label: "Show the touch keyboard"
                     detail: osk.showMode === "never" ? "Open it from the panel icon or a shortcut"
                           : osk.imConnected ? "Opens when you tap a text field" + (osk.showMode === "touch" ? " with touch or a pen" : "")
-                          : "Connecting to Plasma…"
+                          : osk.isPlasma ? "Connecting to Plasma…" : "Waiting for your compositor to offer an input method…"
                     FluentCombo {
                         kb: page.kb
                         width: 260
-                        options: [["never", "Never"], ["touch", "When using touch"], ["always", "Always"]]
+                        options: osk.isPlasma ? [["never", "Never"], ["touch", "When using touch"], ["always", "Always"]]
+                                              : [["never", "Never"], ["always", "When I tap a text field"]]
                         value: osk.showMode
                         onActivated: (v) => osk.setShowMode(v)
                     }
@@ -411,6 +412,7 @@ Window {
                     }
                 }
                 SettingRow {
+                    visible: osk.isPlasma          // the panel button is a Plasma widget
                     label: "Related links"
                     indent: 22
                     Text {
@@ -563,6 +565,7 @@ Window {
             }
 
             Text {
+                visible: osk.isPlasma
                 text: "Related settings"
                 color: page.fg
                 font.pixelSize: 14
@@ -571,8 +574,9 @@ Window {
                 bottomPadding: 6
             }
             Rectangle {
+                visible: osk.isPlasma
                 width: page.contentW
-                height: 68
+                height: visible ? 68 : 0
                 radius: 6
                 color: relTap.pressed ? page.divider : page.card
                 border.width: 1

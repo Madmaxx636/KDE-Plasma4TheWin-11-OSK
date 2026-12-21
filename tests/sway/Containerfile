@@ -1,0 +1,4 @@
+FROM archlinux:latest
+RUN pacman -Syu --noconfirm --needed sway python-pyqt6 qt6-declarative qt6-multimedia qt6-wayland \
+      kirigami layer-shell-qt gtk4 python-gobject hunspell hunspell-en_us words glib2 dbus \
+      ttf-dejavu mesa libnotify grim >/dev/null 2>&1 && pacman -Scc --noconfirm >/dev/null 2>&1

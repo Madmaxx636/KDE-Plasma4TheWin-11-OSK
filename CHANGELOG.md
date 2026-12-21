@@ -5,6 +5,8 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [1.1.0] - 2026-12-20
 
 ### Added
+- **Sway, Hyprland, labwc and other wlroots desktops.** The keyboard now speaks the input-method protocol these compositors use, so it opens when you tap a text field and types é, ö, emoji and other non-US characters straight into the field. Verified against a real Sway session in a container (`make test-sway`). See the README for setup.
+- `--type "text"` types text into the running keyboard, for scripts.
 - A **hide button** (the down chevron in the top bar) that shrinks the keyboard to a small tab at the bottom centre. Tap the tab, or tap a text field, to bring it back.
 - **Accent picker**: hold a letter such as `e` to choose its number or an accented form (è é ê ë ē ę), as on the Windows keyboard. Capitals follow Shift.
 - Pressed keys now light up in the theme's accent colour, like Windows.
@@ -18,6 +20,9 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - Switching keyboard layouts while the keyboard was running kept typing the old layout's letters until it was restarted.
 
 ### Changed
+- Every icon the keyboard shows (pin, close, back, search, clipboard and so on) is now drawn by the keyboard itself, so nothing goes missing on desktops without KDE's icon theme.
+- Settings that only make sense on Plasma (the panel button, the System Settings shortcut) are hidden on other desktops.
+- Keyboard layout detection also works on Sway and Hyprland.
 - GitHub Actions workflows use current action versions, which removes the Node.js 20 deprecation warnings.
 
 ## [1.0.0] - 2026-12-02

@@ -42,8 +42,38 @@ def _kconfig_read(file, group, key):
         return ""
 
 
+def is_plasma():
+    """True on KDE Plasma, where KWin starts the input method and Plasma tools are available."""
+    return "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").split(":")
+
+
+def _active_layout_name():
+    """The active keyboard layout's name on Sway or Hyprland (e.g. "English (US)"), or ""."""
+    import shutil
+    try:
+        if shutil.which("swaymsg") and os.environ.get("SWAYSOCK"):
+            out = subprocess.run(["swaymsg", "-t", "get_inputs", "-r"], capture_output=True, text=True, timeout=3).stdout
+            for dev in json.loads(out):
+                if dev.get("type") == "keyboard" and dev.get("xkb_active_layout_name"):
+                    return dev["xkb_active_layout_name"]
+        elif shutil.which("hyprctl") and os.environ.get("HYPRLAND_INSTANCE_SIGNATURE"):
+            out = subprocess.run(["hyprctl", "devices", "-j"], capture_output=True, text=True, timeout=3).stdout
+            for dev in json.loads(out).get("keyboards", []):
+                if dev.get("main") and dev.get("active_keymap"):
+                    return dev["active_keymap"]
+    except (OSError, ValueError, subprocess.SubprocessError):
+        pass
+    return ""
+
+
 def keyboard_layout_is_us():
-    """True when the first active keyboard layout is US English (or none is configured)."""
+    """True when the first active keyboard layout is US English (or none can be found)."""
+    forced = os.environ.get("XKB_DEFAULT_LAYOUT")
+    if forced:
+        return forced.split(",")[0].strip() == "us"
+    if not is_plasma():
+        name = _active_layout_name()
+        return not name or name.startswith("English (US)") or name == "us"
     layouts = _kconfig_read("kxkbrc", "Layout", "LayoutList")
     first = layouts.split(",")[0].strip() if layouts else ""
     return first in ("", "us")

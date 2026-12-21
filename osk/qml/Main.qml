@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Window
 import QtMultimedia
 import QtQml
-import org.kde.kirigami as Kirigami
 import "layouts.js" as L
 import "themes.js" as T
 
@@ -386,7 +385,6 @@ Window {
 
     component BarButton: Rectangle {
         id: bb
-        property string icon
         property string glyph
         property string keyicon          // a KeyIcon name (drawn, no icon theme needed)
         property bool active: false
@@ -408,15 +406,6 @@ Window {
             anchors.centerIn: parent
             name: bb.keyicon
             size: win.barH * 0.5
-            color: bb.active ? win.theme.accentText : win.theme.text
-        }
-        Kirigami.Icon {
-            visible: !!bb.icon
-            anchors.centerIn: parent
-            width: win.barH * 0.45
-            height: width
-            source: bb.icon
-            isMask: true
             color: bb.active ? win.theme.accentText : win.theme.text
         }
         TapHandler { id: bbTap; onTapped: bb.clicked() }
@@ -558,7 +547,7 @@ Window {
                     spacing: win.gap
                     BarButton {
                         visible: !win.isSmall
-                        icon: win.docked ? "window-unpin" : "window-pin"
+                        keyicon: win.docked ? "dock" : "float"
                         onClicked: win.set("docked", "docked", !win.docked)
                     }
                     BarButton {
@@ -566,7 +555,7 @@ Window {
                         onClicked: win.collapse()
                     }
                     BarButton {
-                        icon: "window-close"
+                        keyicon: "close"
                         onClicked: { win.openView("keys"); osk.hide(); }
                     }
                 }

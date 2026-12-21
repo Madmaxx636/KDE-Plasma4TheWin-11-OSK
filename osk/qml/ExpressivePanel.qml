@@ -1,5 +1,4 @@
 import QtQuick
-import org.kde.kirigami as Kirigami
 
 // Emoji, kaomoji, symbols and clipboard history, laid out like the Windows 11 expressive input panel.
 Item {
@@ -30,7 +29,7 @@ Item {
 
     component Tab: Rectangle {
         id: t
-        property string icon
+        property string keyicon          // a KeyIcon name
         property string label
         property bool active: false
         property bool emoji: false
@@ -40,18 +39,16 @@ Item {
         anchors.verticalCenter: parent ? parent.verticalCenter : undefined
         radius: kb.radius
         color: tt.pressed ? kb.theme.pressed : "transparent"
-        Kirigami.Icon {
-            visible: !!t.icon
+        KeyIcon {
+            visible: !!t.keyicon
             anchors.centerIn: parent
-            width: panel.headH * 0.42
-            height: width
-            source: t.icon
-            isMask: true
+            name: t.keyicon
+            size: panel.headH * 0.5
             color: kb.theme.text
         }
         Text {
             id: txt
-            visible: !t.icon
+            visible: !t.keyicon
             anchors.centerIn: parent
             text: t.label
             color: kb.theme.text
@@ -111,10 +108,9 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: kb.gap * 2
                 spacing: kb.gap
-                Kirigami.Icon {
+                KeyIcon {
                     anchors.verticalCenter: parent.verticalCenter
-                    width: kb.keyH * 0.28; height: width
-                    source: "search"; isMask: true; color: kb.theme.hint
+                    size: kb.keyH * 0.3; name: "search"; color: kb.theme.hint
                 }
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
@@ -176,12 +172,12 @@ Item {
 
                     Tab {
                         visible: panel.section !== "home"
-                        icon: "go-previous"
+                        keyicon: "back"
                         onClicked: panel.open("home")
                     }
                     Tab {
                         visible: panel.section !== "home" && panel.section !== "clipboard"
-                        icon: "view-history"
+                        keyicon: "history"
                         active: panel.category === -1
                         onClicked: panel.category = -1
                     }
@@ -199,7 +195,7 @@ Item {
                     Tab { visible: panel.section === "home"; label: "😀"; emoji: true; onClicked: panel.open("emoji") }
                     Tab { visible: panel.section === "home"; label: ";-)"; onClicked: panel.open("kaomoji") }
                     Tab { visible: panel.section === "home"; label: "Ω"; onClicked: panel.open("symbols") }
-                    Tab { visible: panel.section === "home"; icon: "edit-paste"; onClicked: panel.open("clipboard") }
+                    Tab { visible: panel.section === "home"; keyicon: "paste"; onClicked: panel.open("clipboard") }
                 }
             }
 
@@ -219,10 +215,9 @@ Item {
                     anchors.fill: parent
                     anchors.leftMargin: kb.gap * 2
                     spacing: kb.gap
-                    Kirigami.Icon {
+                    KeyIcon {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: kb.keyH * 0.22; height: width
-                        source: "search"; isMask: true; color: kb.theme.hint
+                        size: kb.keyH * 0.26; name: "search"; color: kb.theme.hint
                     }
                     Text {
                         anchors.verticalCenter: parent.verticalCenter

@@ -19,6 +19,7 @@ from PyQt6.QtQml import QQmlApplicationEngine
 from . import appinfo, data, sounds, system
 from .gamepad import Gamepads
 from .inputmethod import InputMethod, take_socket_fd
+from .inputmethod_v2 import InputMethodV2
 from .textassist import Assistant
 from .ocr import Recognizer
 from .uinput import CHARS, VirtualKeyboard
@@ -162,13 +163,47 @@ class Backend(QObject):
     @pyqtProperty(str, notify=showModeChanged)
     def showMode(self):
         """never | touch | always: when to open on text fields."""
+        if not self.isPlasma:      # wlroots desktops: opt-in, and "touch" can't be told apart from "always"
+            mode = self.settings.value("showMode", "never")
+            return "always" if mode in ("touch", "always") else "never"
         if self.im is None and not system.is_our_input_method():
             return "never"
         mode = self.settings.value("showMode", "touch")
         return mode if mode in ("touch", "always") else "touch"
 
+    @pyqtProperty(bool, constant=True)
+    def isPlasma(self):
+        return system.is_plasma()
+
+    def connect_compositor_im(self):
+        """On wlroots desktops, connect to the compositor's input-method protocol ourselves."""
+        if self.im is not None or QGuiApplication.platformName() != "wayland":
+            return
+        try:
+            im = InputMethodV2()
+        except OSError as e:
+            print(LOG, "input method:", e, file=sys.stderr)
+            return
+        self.attach_im(im)
+        # a compositor with no input-method support, or another input method already running
+        im.failed.connect(lambda _msg, im=im: self.im is im and self.disconnect_compositor_im())
+
+    def disconnect_compositor_im(self):
+        if isinstance(self.im, InputMethodV2):
+            self.im.close()
+            self.im = None
+            self.showModeChanged.emit()
+
     @pyqtSlot(str)
     def setShowMode(self, mode):
+        if not self.isPlasma:
+            self.settings.setValue("showMode", "always" if mode in ("touch", "always") else "never")
+            if mode == "never":
+                self.disconnect_compositor_im()
+            else:
+                self.connect_compositor_im()
+            self.showModeChanged.emit()
+            return
         if mode in ("touch", "always"):
             self.settings.setValue("showMode", mode)
             if not system.is_our_input_method():
@@ -594,6 +629,12 @@ class DBusControl(QObject):
     def visible(self):
         return bool(self.window.isVisible())
 
+    @pyqtSlot(str)
+    def type(self, text):
+        """Type text as if tapped on the keyboard (for scripts: `--type "hello"`)."""
+        for ch in text:
+            self.backend.typeText(ch, 0)
+
     @pyqtSlot(result="QVariantMap")
     def handoff(self):
         """Another copy is taking over (e.g. KWin started us as its input method): report state, then quit."""
@@ -645,7 +686,11 @@ def main():
             for flag in ("--show", "--hide", "--toggle", "--settings"):
                 if flag in args:
                     action = flag[2:]
-            QDBusInterface(SERVICE, "/", SERVICE, bus).call(action)
+            iface = QDBusInterface(SERVICE, "/", SERVICE, bus)
+            if "--type" in args and args.index("--type") + 1 < len(args):
+                iface.call("type", args[args.index("--type") + 1])
+            else:
+                iface.call(action)
             return 0
 
     try:
@@ -672,6 +717,10 @@ def main():
 
     if im_fd is not None:
         backend.attach_im(InputMethod(im_fd))
+    elif not backend.isPlasma and (backend.showMode != "never" or "--input-method" in args):
+        if "--input-method" in args:
+            backend.settings.setValue("showMode", "always")
+        backend.connect_compositor_im()
 
     control = DBusControl(window, backend)
     bus.registerObject("/", control, QDBusConnection.RegisterOption.ExportAllSlots)

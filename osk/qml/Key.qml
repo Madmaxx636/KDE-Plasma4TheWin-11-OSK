@@ -41,7 +41,7 @@ Item {
     // Meta key: distro logo, Plasma logo, or a word, depending on the setting
     readonly property string iconSource: spec.icon ? spec.icon
         : !spec.meta ? ""
-        : kb.metaKey === "distro" ? (osk.distro.logo || "start-here-kde-plasma-symbolic")
+        : kb.metaKey === "distro" ? osk.distro.logo
         : kb.metaKey === "kde" ? "start-here-kde-plasma-symbolic" : ""
     readonly property string labelText: spec.meta ? (kb.metaKey === "super" ? "Super" : "Meta") : (spec.label || "")
     property int heldMods: 0
@@ -90,7 +90,7 @@ Item {
         }
 
         Text {
-            visible: ((!key.iconSource && !key.spec.glyph) || key.fnActive) && !(key.isChar && !key.isLetter && key.spec.s !== undefined && !key.fnActive)
+            visible: (((!key.iconSource || !themeIcon.valid) && !key.spec.glyph) || key.fnActive) && !(key.isChar && !key.isLetter && key.spec.s !== undefined && !key.fnActive)
             anchors.fill: parent
             anchors.leftMargin: key.keyH * 0.2
             anchors.rightMargin: key.keyH * 0.2
@@ -108,6 +108,7 @@ Item {
         }
 
         Kirigami.Icon {
+            id: themeIcon
             visible: !!key.iconSource && !key.fnActive
             anchors.centerIn: parent
             width: key.keyH * (key.spec.meta ? 0.34 : 0.3) * key.ts
