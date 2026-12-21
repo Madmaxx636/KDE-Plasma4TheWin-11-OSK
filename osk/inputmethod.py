@@ -35,6 +35,7 @@ class InputMethod(QObject):
     activated = pyqtSignal()
     deactivated = pyqtSignal()
     contentPurpose = pyqtSignal(int)
+    contentType = pyqtSignal(int, int)    # (hint bits, purpose)
     surroundingText = pyqtSignal(str)     # the field's text before the cursor
     failed = pyqtSignal(str)
 
@@ -44,6 +45,8 @@ class InputMethod(QObject):
         self.sock.setblocking(False)
         self.next_id = 2
         self.registry = self._new_id()
+        self.globals = {}          # interface name -> (registry name, version), for bind()
+        self.handlers = {}         # object id -> callable(opcode, body): lets other code share this connection
         self.im = None
         self.context = None
         self.serial = 0
@@ -61,12 +64,33 @@ class InputMethod(QObject):
         self.next_id += 1
         return i
 
-    def _send(self, obj, opcode, payload=b""):
+    def _send(self, obj, opcode, payload=b"", fds=()):
         size = 8 + len(payload)
+        data = struct.pack("<II", obj, (size << 16) | opcode) + payload
         try:
-            self.sock.sendall(struct.pack("<II", obj, (size << 16) | opcode) + payload)
+            if fds:      # file descriptors travel as ancillary data (wl_shm.create_pool)
+                self.sock.sendmsg([data], [(socket.SOL_SOCKET, socket.SCM_RIGHTS, struct.pack(f"{len(fds)}i", *fds))])
+            else:
+                self.sock.sendall(data)
         except OSError as e:
             self.failed.emit(str(e))
+
+    # ---- for other users of this connection (the lock-screen panel) ----
+    def new_id(self):
+        return self._new_id()
+
+    def send(self, obj, opcode, payload=b"", fds=()):
+        self._send(obj, opcode, payload, fds)
+
+    def bind(self, interface, max_version=1):
+        """Bind a global the compositor advertises; returns the new object id, or None if it isn't there."""
+        if interface not in self.globals:
+            return None
+        name, version = self.globals[interface]
+        new = self._new_id()
+        self._send(self.registry, 0, struct.pack("<I", name) + _string(interface)
+                   + struct.pack("<II", min(version, max_version), new))
+        return new
 
     def commit(self, text):
         """Type text into the focused field (any Unicode, no clipboard). False if no field is active."""
@@ -97,13 +121,17 @@ class InputMethod(QObject):
             self._event(obj, opcode, body)
 
     def _event(self, obj, opcode, body):
-        if obj == DISPLAY_ID and opcode == 0:      # wl_display.error
+        if obj in self.handlers:
+            self.handlers[obj](opcode, body)
+        elif obj == DISPLAY_ID and opcode == 0:      # wl_display.error
             _, code = struct.unpack_from("<II", body)
             msg, _ = _read_string(body, 8)
             self.failed.emit(f"Wayland error {code}: {msg}")
         elif obj == self.registry and opcode == 0:  # wl_registry.global
             (name,) = struct.unpack_from("<I", body)
             interface, off = _read_string(body, 4)
+            (version,) = struct.unpack_from("<I", body, off)
+            self.globals.setdefault(interface, (name, version))
             if interface == "zwp_input_method_v1" and self.im is None:
                 self.im = self._new_id()
                 self._send(self.registry, 0, struct.pack("<I", name) + _string(interface)
@@ -124,7 +152,8 @@ class InputMethod(QObject):
             raw = text.encode()[:cursor]               # cursor is a byte offset
             self.surroundingText.emit(raw.decode(errors="ignore"))
         elif obj == self.context and opcode == 2:   # content_type(hint, purpose)
-            _, purpose = struct.unpack_from("<II", body)
+            hint, purpose = struct.unpack_from("<II", body)
+            self.contentType.emit(hint, purpose)
             self.contentPurpose.emit(purpose)
         elif obj == self.context and opcode == 4:   # commit_state(serial)
             (self.serial,) = struct.unpack_from("<I", body)

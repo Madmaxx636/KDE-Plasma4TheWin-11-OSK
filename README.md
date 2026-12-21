@@ -142,6 +142,7 @@ Pick **Custom** under Sounds, then put WAV files in `~/.config/kde-plasma4thewin
 - There's no grammar checking. Apps with their own checker (LibreOffice, Firefox, KDE apps) still underline mistakes.
 - On Sway, if the only window with a text field closes and nothing else has focus, Sway doesn't tell input methods the field is gone, so the keyboard stays up. Use the hide button.
 - Handwriting recognition is built for printed text, so joined-up cursive often isn't recognised.
+- The lock screen: KDE itself doesn't show virtual keyboards there ([bug 467209](https://bugs.kde.org/show_bug.cgi?id=467209)). An experimental mirror (`OSK_LOCKSCREEN=1`) is in the code but KWin doesn't display it yet, so it is off.
 - Voice typing and GIF search from Windows aren't included.
 
 ## Building packages

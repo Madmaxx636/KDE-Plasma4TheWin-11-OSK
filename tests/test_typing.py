@@ -117,6 +117,29 @@ class Assist(unittest.TestCase):
         self.space()
         self.assertTrue(fired)
 
+    def test_password_fields_are_private(self):
+        learned = dict(self.b.assist.learned)
+        fired = []
+        self.b.autoShift.connect(lambda: fired.append(1))
+        self.b._content_type(0x80, 8)                 # sensitive data, password purpose
+        self.word("hunter")
+        self.assertEqual((self.b.word, self.b.suggestions), ("", []))
+        self.space()
+        self.b.typeText(".", 0)
+        self.space()
+        self.assertEqual(self.b.assist.learned, learned)       # nothing remembered
+        self.assertFalse(fired)                                # and no capital at the start
+        self.assertTrue(self.k.text().startswith("hunter"))       # the text itself is still typed
+        self.b._set_private(False)                             # leaving the field restores normal behaviour
+        self.word("tomor")
+        self.assertIn("tomorrow", self.b.suggestions)
+
+    def test_hidden_text_hint_alone_makes_a_field_private(self):
+        self.b._content_type(0x40, 0)
+        self.assertTrue(self.b.private)
+        self.b._content_type(0, 0)
+        self.assertFalse(self.b.private)
+
     def test_shortcuts_pass_through_and_reset_word(self):
         self.word("hel")
         self.b.pressKey("C", 2)          # Ctrl+C

@@ -43,6 +43,7 @@ class InputMethodV2(QObject):
     activated = pyqtSignal()
     deactivated = pyqtSignal()
     contentPurpose = pyqtSignal(int)
+    contentType = pyqtSignal(int, int)    # (hint bits, purpose)
     surroundingText = pyqtSignal(str)     # the field's text before the cursor
     failed = pyqtSignal(str)
 
@@ -64,7 +65,7 @@ class InputMethodV2(QObject):
         self.closed = False
         self.serial = 0            # number of `done` events seen; commit() must quote it
         self._active = False
-        self._pending = {"active": None, "purpose": None, "before": None}
+        self._pending = {"active": None, "purpose": None, "hint": 0, "before": None}
         # Compositors drop a commit that quotes a stale serial, and each commit makes the application
         # answer with one or more `done` events. So after committing we wait until those have stopped
         # arriving (_settle) before committing more; text typed in the meantime is joined up and sent
@@ -214,7 +215,7 @@ class InputMethodV2(QObject):
             cursor, _ = struct.unpack_from("<II", body, off)
             p["before"] = text.encode()[:cursor].decode(errors="ignore")   # cursor is a byte offset
         elif opcode == CONTENT_TYPE:
-            _, p["purpose"] = struct.unpack_from("<II", body)
+            p["hint"], p["purpose"] = struct.unpack_from("<II", body)
         elif opcode == DONE:
             self.serial += 1
             self._apply()
@@ -240,6 +241,7 @@ class InputMethodV2(QObject):
             self.deactivated.emit()
         if self._active:
             if p["purpose"] is not None:
+                self.contentType.emit(p["hint"], p["purpose"])
                 self.contentPurpose.emit(p["purpose"])
             if p["before"] is not None:
                 self.surroundingText.emit(p["before"])

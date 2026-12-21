@@ -20,6 +20,7 @@ from . import appinfo, data, sounds, system
 from .gamepad import Gamepads
 from .inputmethod import InputMethod, take_socket_fd
 from .inputmethod_v2 import InputMethodV2
+from .panel import InputPanel
 from .textassist import Assistant
 from .ocr import Recognizer
 from .uinput import CHARS, VirtualKeyboard
@@ -63,7 +64,8 @@ class LayerShell:
         get = self._fn("_ZN12LayerShellQt6Window3getEP7QWindow", [ctypes.c_void_p])
         get.restype = ctypes.c_void_p
         self.ptr = get(sip.unwrapinstance(window))
-        self._call("_ZN12LayerShellQt6Window8setLayerENS0_5LayerE", ctypes.c_int, 2)  # LayerTop
+        self._call("_ZN12LayerShellQt6Window8setLayerENS0_5LayerE", ctypes.c_int,
+                   int(os.environ.get("OSK_LAYER", 2)))  # 2 = top, 3 = overlay
         self._call("_ZN12LayerShellQt6Window24setKeyboardInteractivityENS0_21KeyboardInteractivityE",
                    ctypes.c_int, 0)  # never take keyboard focus
         self._call("_ZN12LayerShellQt6Window17setActivateOnShowEb", ctypes.c_bool, False)
@@ -126,6 +128,10 @@ class Backend(QObject):
         # typing assistance state
         self.assist = Assistant()
         self.word = ""               # the word being typed, as far as we know
+        self.private = False         # a password-type field is focused
+        self.panel = None            # lock-screen mirror (Plasma only)
+        self.locked = bool(os.environ.get("OSK_FORCE_PANEL"))   # debugging: use the panel on an unlocked screen
+        self.field_focused = False
         self._suggestions = []
         self.undo = None             # (typed, corrected) right after an autocorrect, for Backspace
         self.after_end = False       # last character ended a sentence (. ! ?)
@@ -148,12 +154,51 @@ class Backend(QObject):
         im.activated.connect(self.imActivated)
         im.deactivated.connect(self.imDeactivated)
         im.contentPurpose.connect(self.imPurpose)
+        im.contentType.connect(self._content_type)
+        im.deactivated.connect(lambda: self._set_private(False))
         im.activated.connect(lambda: self._reset_word())
         im.deactivated.connect(lambda: self._reset_word())
         im.surroundingText.connect(self._surrounding)
+        # Experimental, off by default: KWin doesn't yet show the panel over the lock screen (see README)
+        if isinstance(im, InputMethod) and self.window is not None and os.environ.get("OSK_LOCKSCREEN"):
+            self.panel = InputPanel(im, self.window)
+            im.activated.connect(lambda: self._field_focus(True))
+            im.deactivated.connect(lambda: self._field_focus(False))
+            self._watch_lock()
         im.failed.connect(lambda msg: print(LOG, "input method:", msg, file=sys.stderr))
         im.failed.connect(lambda _: self._reset_word())
         self.showModeChanged.emit()
+
+    # ---- lock screen: KWin hides our window there, so show a mirror of it as an input panel ----
+    def _watch_lock(self):
+        bus = QDBusConnection.sessionBus()
+        bus.connect("", "", "org.freedesktop.ScreenSaver", "ActiveChanged", self.lockChanged)
+        reply = QDBusInterface("org.freedesktop.ScreenSaver", "/ScreenSaver", "org.freedesktop.ScreenSaver").call("GetActive")
+        if reply.type() == QDBusMessage.MessageType.ReplyMessage and reply.arguments() and not os.environ.get("OSK_FORCE_PANEL"):
+            self.locked = bool(reply.arguments()[0])
+
+    @pyqtSlot(bool)
+    def lockChanged(self, locked):
+        self.locked = locked
+        self._sync_panel()
+
+    def _field_focus(self, focused):
+        self.field_focused = focused
+        self._sync_panel()
+
+    def _sync_panel(self):
+        if os.environ.get("OSK_DEBUG"):
+            print("sync panel: locked", self.locked, "field", self.field_focused, "panel", self.panel is not None, file=sys.stderr, flush=True)
+        if self.panel is None:
+            return
+        if self.locked and self.field_focused:
+            if not self.window.isVisible():          # the mirror needs the window to be rendering
+                self.window.setProperty("autoShown", True)
+                self.window.show()
+            system.kwin_force_activate()               # KWin only shows the panel after touch input or this
+            QTimer.singleShot(150, lambda: self.locked and self.field_focused and self.panel.show())
+        else:
+            self.panel.hide()
 
     # ---- opening on text fields (KWin virtual keyboard) ----
     @pyqtProperty(bool, notify=showModeChanged)
@@ -394,6 +439,8 @@ class Backend(QObject):
         return self._suggestions
 
     def _set_word(self, word):
+        if self.private:
+            word = ""
         self.word = word
         self._suggestions = self.assist.suggestions(word) if word and self._opt("assistSuggest") else []
         self.suggestionsChanged.emit()
@@ -404,8 +451,19 @@ class Backend(QObject):
             self._set_word("")
 
     def _sentence_start(self):
-        if self._opt("assistCaps"):
+        if self._opt("assistCaps") and not self.private:
             self.autoShift.emit()
+
+    # Password and PIN fields: nothing typed there is suggested, corrected, remembered or capitalised.
+    # Content hints: hidden_text 0x40, sensitive_data 0x80. Purposes: password 8, pin 9.
+    def _content_type(self, hint, purpose):
+        self._set_private(bool(hint & 0xC0) or purpose in (8, 9))
+
+    def _set_private(self, private):
+        if private != self.private:
+            self.private = private
+            self._set_word("")
+            self.undo = None
 
     def _surrounding(self, before):
         """Resync from the field's real text, unless it's an echo of what we just typed."""

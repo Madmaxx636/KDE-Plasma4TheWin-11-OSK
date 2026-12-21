@@ -15,6 +15,7 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 - An automated test suite (`make test`, 42 tests) covering typing help and autocorrect, Shift and modifier handling, the Plasma input-method protocol, key maps, layouts, themes, sounds and settings migration. It now runs on every push and before every release.
 
 ### Fixed
+- **Password fields are now private.** Nothing typed into a password, PIN or hidden-text field is suggested, autocorrected or saved to your learned words, and the first letter is no longer capitalised.
 - On a rotated screen the keys were sized from the screen height, so in portrait they came out far too large. Size now follows the shorter side of the screen.
 - The Up and Down arrow keys on the Traditional layout were blank without a KDE icon theme; they are now drawn by the keyboard itself.
 - Switching keyboard layouts while the keyboard was running kept typing the old layout's letters until it was restarted.

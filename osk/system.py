@@ -263,6 +263,11 @@ def set_kwin_input_method(command):
     return True
 
 
+def kwin_force_activate():
+    """Ask KWin to allow and show the input panel now, as the lock screen's keyboard button does."""
+    _kwin_vk("forceActivate")
+
+
 def kwin_would_show():
     """KWin's own judgement of whether to show a virtual keyboard now (true after touch / in tablet mode)."""
     reply = _kwin_vk("willShowOnActive")
