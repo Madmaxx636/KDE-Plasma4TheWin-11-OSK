@@ -53,6 +53,7 @@ install: build
 	install -d $(DESTDIR)$(DATADIR)/osk/qml $(DESTDIR)$(BINDIR) $(DESTDIR)$(APPSDIR)
 	install -m 644 osk/*.py $(DESTDIR)$(DATADIR)/osk/
 	install -m 644 osk/qml/*.qml osk/qml/*.js $(DESTDIR)$(DATADIR)/osk/qml/
+	install -m 644 data/dictionaries.json $(DESTDIR)$(DATADIR)/dictionaries.json
 	install -m 755 $(BUILD)/$(PKG) $(DESTDIR)$(BINDIR)/$(PKG)
 	install -m 644 $(BUILD)/$(APPID).desktop $(BUILD)/$(APPID).Settings.desktop $(DESTDIR)$(APPSDIR)/
 	install -d $(DESTDIR)$(ICONDIR) $(DESTDIR)$(ACCELDIR)

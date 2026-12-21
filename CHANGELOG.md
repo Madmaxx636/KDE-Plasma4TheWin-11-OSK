@@ -2,6 +2,16 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.0] - 2026-12-20
+
+### Added
+- **Spelling dictionaries for 90+ languages, downloaded on demand.** If your system has no dictionary for your language, the keyboard fetches the right one in the background and starts using it: no prompt, no notification. Pick another language under Settings → Typing → Spelling language. Each file is pinned to a fixed commit of [wooorm/dictionaries](https://github.com/wooorm/dictionaries) and rejected unless its size and SHA-256 match the list shipped with the app.
+- **Silent automatic updates.** Once a day the keyboard checks for a newer release and installs it for you alone, with no password, prompts or notifications; it takes effect the next time the keyboard starts. It never touches system packages, which your package manager keeps updating as usual. Safeguards: the release checksums must carry a valid Ed25519 signature from the project's key, the download must match them, the archive is unpacked defensively, the new version must start before it is switched in, and a version that starts but never reaches a working window is skipped from then on. Turn it off in Settings → Updates, with `OSK_NO_UPDATE=1`, or (for packagers) by shipping an empty `NO_UPDATE` file next to the `osk` folder. `OSK_OFFLINE=1` stops all background downloads.
+- `--update` checks for an update right now and `--download-dictionary de` fetches a dictionary by hand.
+
+### Fixed
+- Long dropdown lists in settings scroll instead of running off the screen.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added

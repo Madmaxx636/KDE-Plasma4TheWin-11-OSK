@@ -54,38 +54,41 @@ Rectangle {
             border.width: 1
             border.color: combo.kb.theme.dark ? "#26ffffff" : "#1f000000"
         }
-        contentItem: Column {
-            Repeater {
-                model: combo.options
+        contentItem: ListView {
+            id: list
+            implicitHeight: Math.min(contentHeight, 340)       // long lists (spelling languages) scroll
+            model: combo.options
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            delegate: Rectangle {
+                id: row
+                required property var modelData
+                readonly property bool selected: combo.value === modelData[0]
+                width: list.width
+                height: 34
+                radius: 4
+                color: optTap.pressed || selected ? (combo.kb.theme.dark ? "#14ffffff" : "#0f000000") : "transparent"
                 Rectangle {
-                    required property var modelData
-                    readonly property bool selected: combo.value === modelData[0]
-                    width: popup.availableWidth
-                    height: 34
-                    radius: 4
-                    color: optTap.pressed || selected ? (combo.kb.theme.dark ? "#14ffffff" : "#0f000000") : "transparent"
-                    Rectangle {
-                        visible: parent.selected
-                        x: 2
-                        anchors.verticalCenter: parent.verticalCenter
-                        width: 3
-                        height: 16
-                        radius: 1.5
-                        color: combo.kb.theme.accent
-                    }
-                    Text {
-                        x: 12
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: parent.modelData[1]
-                        color: combo.kb.theme.dark ? "#ffffff" : "#1b1b1b"
-                        font.pixelSize: 14
-                    }
-                    TapHandler {
-                        id: optTap
-                        onTapped: {
-                            popup.close();
-                            combo.activated(parent.modelData[0]);
-                        }
+                    visible: row.selected
+                    x: 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 3
+                    height: 16
+                    radius: 1.5
+                    color: combo.kb.theme.accent
+                }
+                Text {
+                    x: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: row.modelData[1]
+                    color: combo.kb.theme.dark ? "#ffffff" : "#1b1b1b"
+                    font.pixelSize: 14
+                }
+                TapHandler {
+                    id: optTap
+                    onTapped: {
+                        popup.close();
+                        combo.activated(row.modelData[0]);
                     }
                 }
             }

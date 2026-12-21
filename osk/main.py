@@ -7,16 +7,18 @@ import shlex
 import shutil
 import subprocess
 import sys
+import threading
 import time
 
 from PyQt6 import sip
 from PyQt6.QtCore import (QMetaObject, QObject, QSettings, QTimer, QUrl, pyqtClassInfo, pyqtProperty,
                           pyqtSignal, pyqtSlot)
 from PyQt6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
+from PyQt6.QtCore import QLocale
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlApplicationEngine
 
-from . import appinfo, data, sounds, system
+from . import appinfo, data, dictionaries, sounds, system, updater
 from .gamepad import Gamepads
 from .inputmethod import InputMethod, take_socket_fd
 from .inputmethod_v2 import InputMethodV2
@@ -30,6 +32,11 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 RECENTS_FILE = os.path.join(appinfo.CONFIG_DIR, "recents.json")
 AUTOSTART_FILE = os.path.expanduser(f"~/.config/autostart/{appinfo.PKG}.desktop")
 LOG = appinfo.PKG + ":"
+
+
+def locale_name():
+    import locale
+    return (locale.getlocale()[0] or os.environ.get("LANG", "en_US")).split(".")[0] or "en_US"
 
 
 def launcher_command():
@@ -103,6 +110,9 @@ class Backend(QObject):
     suggestionsChanged = pyqtSignal()
     autoShift = pyqtSignal()          # start of a sentence: QML latches Shift
     autoShiftCancel = pyqtSignal()    # ...unless the field turns out to be a password field
+    dictionaryChanged = pyqtSignal()
+    updateStatusChanged = pyqtSignal()
+    _backgroundDone = pyqtSignal(str, str)    # (what, result): emitted from worker threads, handled on the main thread
     gamepadButton = pyqtSignal(str)
     gamepadMove = pyqtSignal(str)
 
@@ -127,10 +137,13 @@ class Backend(QObject):
         self.im = None           # Plasma input-method connection, when KWin started us
         self.settings_open = False
         # typing assistance state
-        self.assist = Assistant()
+        self.assist = Assistant(self.wanted_language())
         self.word = ""               # the word being typed, as far as we know
         self.private = False         # a password-type field is focused
         self.panel = None            # lock-screen mirror (Plasma only)
+        self._dictionary_status = ""
+        self._pending_assistant = None
+        self._update_status = ""
         self.locked = False
         self.field_focused = False
         self._suggestions = []
@@ -649,9 +662,128 @@ class Backend(QObject):
     def clearLearnedWords(self):
         self.assist.forget_all()
 
-    @pyqtProperty(str, constant=True)
+    # ---- spelling dictionaries and updates: quiet background work, nothing is ever shown or asked ----
+    @property
+    def offline(self):
+        return bool(os.environ.get("OSK_OFFLINE"))
+
+    def start_background(self):
+        """Called once at start-up: fetch the dictionary for the user's language and look for updates."""
+        self._backgroundDone.connect(self._background_finished)
+        QTimer.singleShot(8_000, self.ensure_dictionary)
+        if self.updatesAllowed:
+            QTimer.singleShot(90_000, self.check_for_updates)
+            QTimer(self, interval=6 * 3600 * 1000, timeout=self.check_for_updates).start()
+
+    def _in_thread(self, what, work):
+        def run():
+            try:
+                result = work() or ""
+            except Exception as e:           # a background task must never take the keyboard down
+                result = f"failed: {e}"
+            self._backgroundDone.emit(what, str(result))
+        threading.Thread(target=run, name=f"osk-{what}", daemon=True).start()
+
+    def _background_finished(self, what, result):
+        if what == "dictionary":
+            self._dictionary_status = result
+            if self._pending_assistant is not None:       # built off the main thread, so a big dictionary doesn't stall typing
+                self.assist, self._pending_assistant = self._pending_assistant, None
+                self.dictionaryChanged.emit()
+            else:
+                self.dictionaryChanged.emit()
+        else:
+            self._update_status = result
+            self.updateStatusChanged.emit()
+
+    # dictionaries
+    @pyqtProperty(str, notify=dictionaryChanged)
     def spellLanguage(self):
-        return getattr(self.assist.speller, "lang", "")
+        """The dictionary actually in use, e.g. 'de'."""
+        return getattr(self.assist.speller, "lang", "") or ""
+
+    @pyqtProperty(str, notify=dictionaryChanged)
+    def spellLanguageSetting(self):
+        return str(self.settings.value("spellLanguage", "auto"))
+
+    @pyqtProperty("QVariantList", constant=True)
+    def spellLanguages(self):
+        """[{id, name}]: Automatic first, then every language the manifest offers, by native name."""
+        langs = dictionaries.load_manifest()["languages"]
+        named = sorted(((QLocale(code.replace("-", "_")).nativeLanguageName() or code, code) for code in langs),
+                       key=lambda t: t[0].casefold())
+        rows = []
+        for name, code in named:
+            label = name[:1].upper() + name[1:]
+            if "-" in code:
+                label += f" ({code})"
+            rows.append({"id": code, "name": label})
+        return [{"id": "auto", "name": "Automatic (follow the system language)"}] + rows
+
+    @pyqtProperty(str, notify=dictionaryChanged)
+    def dictionaryStatus(self):
+        return self._dictionary_status
+
+    def wanted_language(self):
+        setting = self.spellLanguageSetting
+        return (locale_name() if setting == "auto" else setting)
+
+    def reload_assistant(self):
+        self.assist.save()
+        self.assist = Assistant(self.wanted_language())
+        self.dictionaryChanged.emit()
+
+    @pyqtSlot(str)
+    def setSpellLanguage(self, code):
+        self.settings.setValue("spellLanguage", code)
+        self.reload_assistant()
+        self.ensure_dictionary()
+
+    @pyqtSlot()
+    def ensure_dictionary(self):
+        """Download the dictionary for the wanted language if the system doesn't have it. Silent."""
+        want = self.wanted_language()
+        manifest = dictionaries.load_manifest()
+        lang = dictionaries.pick(want, manifest)
+        if self.offline or dictionaries.find(want, manifest) or not lang:
+            self._dictionary_status = "built in" if dictionaries.find(want, manifest) else ""
+            self.dictionaryChanged.emit()
+            return
+        self._dictionary_status = "downloading…"
+        self.dictionaryChanged.emit()
+        self.assist.save()                                # the new checker starts from the saved learned words
+
+        def work():
+            dictionaries.download(lang, manifest)
+            self._pending_assistant = Assistant(want)
+            return "downloaded"
+        self._in_thread("dictionary", work)
+
+    # updates
+    @pyqtProperty(bool, constant=True)
+    def updatesAllowed(self):
+        """False when a packager or the environment switched self-updates off."""
+        return not (self.offline or os.environ.get("OSK_NO_UPDATE") or updater.disabled_by_packager())
+
+    @pyqtProperty(bool, notify=updateStatusChanged)
+    def autoUpdate(self):
+        return self.updatesAllowed and self.settings.value("autoUpdate", True) in (True, "true")
+
+    @pyqtSlot(bool)
+    def setAutoUpdate(self, on):
+        self.settings.setValue("autoUpdate", on)
+        self.updateStatusChanged.emit()
+        if on:
+            self.check_for_updates()
+
+    @pyqtProperty(str, notify=updateStatusChanged)
+    def updateStatus(self):
+        return self._update_status or updater.last_result()
+
+    @pyqtSlot()
+    def check_for_updates(self):
+        if self.autoUpdate:
+            self._in_thread("update", lambda: updater.run())
 
     @pyqtSlot(str)
     def paste(self, text):
@@ -735,6 +867,19 @@ def main():
     if "--version" in args:
         print(appinfo.NAME, appinfo.VERSION)
         return 0
+    if "--update" in args:                 # check for an update now and report (what the background check does)
+        print(updater.run(force=True))
+        return 0
+    if "--download-dictionary" in args:    # e.g. --download-dictionary de
+        i = args.index("--download-dictionary")
+        lang = dictionaries.pick(args[i + 1] if i + 1 < len(args) else "")
+        if not lang:
+            print("no dictionary for that language; see data/dictionaries.json")
+            return 1
+        dictionaries.download(lang)
+        print("downloaded", lang)
+        return 0
+    appinfo.mark_started()
     appinfo.migrate()
     im_fd = take_socket_fd()          # set when KWin starts us as its virtual keyboard
     if im_fd is not None:
@@ -787,6 +932,8 @@ def main():
     if QGuiApplication.platformName() == "wayland":
         backend.shell = LayerShell(window)
     window.setProperty("ready", True)
+    appinfo.mark_healthy()                  # a self-updated copy that got this far is good (see the launcher)
+    backend.start_background()
 
     if im_fd is not None:
         backend.attach_im(InputMethod(im_fd))

@@ -10,7 +10,7 @@ import json
 import locale
 import os
 
-from . import appinfo
+from . import appinfo, dictionaries
 
 LEARNED_FILE = os.path.join(appinfo.CONFIG_DIR, "words.json")
 
@@ -94,17 +94,21 @@ class Speller:
 
     def __init__(self, lang=None):
         self.h = None
-        lang = lang or (locale.getlocale()[0] or "en_US")
+        lang = (lang or locale.getlocale()[0] or "en_US").split(".")[0]
+        self.wanted = lang           # what was asked for; self.lang is what was actually loaded
+        self.lang = None
+        self.source = None           # "system" or "downloaded"
         try:
             lib = ctypes.CDLL("libhunspell-1.7.so.0")
         except OSError:
             return
-        for name in (lang, lang.split("_")[0], "en_US"):
-            aff, dic = f"/usr/share/hunspell/{name}.aff", f"/usr/share/hunspell/{name}.dic"
-            if os.path.exists(aff) and os.path.exists(dic):
-                break
-        else:
+        found = dictionaries.find(lang)
+        name = lang
+        if not found:                # not available yet (maybe still downloading): English meanwhile
+            found, name = dictionaries.find("en_US"), "en_US"
+        if not found:
             return
+        aff, dic, self.source = found
         lib.Hunspell_create.restype = ctypes.c_void_p
         lib.Hunspell_create.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
         lib.Hunspell_spell.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
@@ -151,8 +155,8 @@ class Speller:
 
 
 class Assistant:
-    def __init__(self):
-        self.speller = Speller()
+    def __init__(self, lang=None):
+        self.speller = Speller(lang)
         self.words = self._load_wordlist(self.speller)
         try:
             with open(LEARNED_FILE) as f:
@@ -169,7 +173,7 @@ class Assistant:
     def _load_wordlist(speller):
         """Words for completions. English uses the system word list (it has every inflection);
         other languages use the Hunspell dictionary's own word stems."""
-        lang = getattr(speller, "lang", None) or (locale.getlocale()[0] or "en_US")
+        lang = (getattr(speller, "lang", None) or (locale.getlocale()[0] or "en_US")).replace("-", "_")
         if lang.startswith("en"):
             candidates = ["/usr/share/dict/british-english" if lang.startswith("en_GB")
                           else "/usr/share/dict/american-english", "/usr/share/dict/words"]

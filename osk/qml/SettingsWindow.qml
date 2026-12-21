@@ -32,7 +32,7 @@ Window {
         property bool expanded: false
         default property alias content: body.data
         width: page.contentW
-        height: header.height + (expanded ? body.height : 0)
+        height: visible ? header.height + (expanded ? body.height : 0) : 0
         radius: 6
         color: page.card
         border.width: 1
@@ -519,11 +519,40 @@ Window {
                     }
                 }
                 SettingRow {
+                    label: "Spelling language"
+                    detail: osk.dictionaryStatus === "downloading…" ? "Downloading the dictionary…"
+                          : osk.spellLanguage ? "Using the " + osk.spellLanguage + " dictionary. Others download by themselves when chosen."
+                          : "No dictionary available for this language"
+                    FluentCombo {
+                        kb: page.kb
+                        width: 300
+                        options: osk.spellLanguages.map((l) => [l.id, l.name])
+                        value: osk.spellLanguageSetting
+                        onActivated: (v) => osk.setSpellLanguage(v)
+                    }
+                }
+                SettingRow {
                     label: "Learned words"
                     detail: "Words you use most are suggested first; words you keep are added to your dictionary"
                     Button {
                         text: "Clear"
                         onClicked: osk.clearLearnedWords()
+                    }
+                }
+            }
+
+            Expander {
+                glyph: "⟳"
+                title: "Updates"
+                subtitle: osk.updatesAllowed ? "Quietly keeps this keyboard up to date" : "Managed by your distribution"
+                visible: osk.updatesAllowed
+                SettingRow {
+                    label: "Update automatically"
+                    detail: (osk.updateStatus || "Checks once a day, in the background") + ". Updates install for you only, and need no password."
+                    FluentToggle {
+                        kb: page.kb
+                        checked: osk.autoUpdate
+                        onToggled: (c) => osk.setAutoUpdate(c)
                     }
                 }
             }

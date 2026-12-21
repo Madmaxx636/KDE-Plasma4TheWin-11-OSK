@@ -97,6 +97,16 @@ bind = SUPER CTRL, O, exec, kde-plasma4thewin-11-osk --toggle
 
 `--input-method` is remembered, and you can switch it off again under *Show the touch keyboard* in settings. This needs a compositor with `zwp_input_method_v2`; only one input method can run per seat, so stop other on-screen keyboards or IMEs (squeekboard, fcitx5…) first.
 
+## Spelling dictionaries and updates
+
+**Dictionaries.** Spell check and suggestions use Hunspell. If your distribution has no dictionary for your language, the keyboard downloads one by itself (about 1 to 2 MB) and starts using it. Choose a different language under *Settings → Typing → Spelling language*. Files come from a pinned commit of [wooorm/dictionaries](https://github.com/wooorm/dictionaries); each language keeps its own upstream licence, and a file is rejected unless its SHA-256 matches `data/dictionaries.json`. `kde-plasma4thewin-11-osk --download-dictionary de` fetches one by hand.
+
+**Updates.** The keyboard updates itself quietly: no password, no prompts, no notifications. It looks for a newer release once a day and keeps the download in your own folder (`~/.local/share/kde-plasma4thewin-11-osk/updates`), so it needs no root and never changes system files. The new version starts the next time the keyboard does. Your package manager keeps working: whichever copy is newer runs.
+
+What protects an unattended update: release checksums must be signed with the project's Ed25519 key (built into the app), the download must match, the archive is unpacked defensively, the new version must start before it is switched in, and a version that never reached a working window is skipped afterwards. What it can't protect against is a leak of the project's signing key.
+
+To turn it off: *Settings → Updates*, or set `OSK_NO_UPDATE=1`. Distributions can ship an empty `NO_UPDATE` file next to the `osk` folder, and `OSK_OFFLINE=1` stops every background download. `kde-plasma4thewin-11-osk --update` checks right now.
+
 ## Tips
 
 | Action | How |
@@ -155,6 +165,7 @@ packaging/arch/build-arch.sh        # Arch package (inside Arch, as a normal use
 make test                           # unit tests (no display needed)
 make test-sway                      # integration test against headless Sway in a container
 make test-lockscreen                # locks a nested KWin and checks the keyboard shows (needs kwin_wayland and spectacle)
+tools/make-dictionary-manifest.py   # re-pin the downloadable dictionaries to a newer upstream commit
 make dist                           # source tarball
 ```
 

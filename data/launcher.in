@@ -1,3 +1,26 @@
 #!/bin/sh
-# KDE-Plasma4TheWin-11-OSK launcher. Flags: --show --hide --toggle --hidden --settings --version
-PYTHONPATH="@DATADIR@${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m osk.main "$@"
+# KDE-Plasma4TheWin-11-OSK launcher. Flags: --show --hide --toggle --hidden --settings --update --version
+#
+# Runs the installed copy, unless a newer self-updated copy exists in the user's data folder
+# (see osk/updater.py). A self-updated copy that was started but never reached a working window is
+# marked bad and the installed copy is used from then on.
+DATADIR="@DATADIR@"
+UPD="${XDG_DATA_HOME:-$HOME/.local/share}/kde-plasma4thewin-11-osk/updates/current"
+
+version_of() { sed -n 's/^VERSION = "\(.*\)"/\1/p' "$1/osk/appinfo.py" 2>/dev/null | head -n 1; }
+
+ROOT="$DATADIR"
+if [ -f "$UPD/osk/appinfo.py" ] && [ ! -e "$UPD/.bad" ] && [ ! -e "$DATADIR/NO_UPDATE" ] && [ -z "${OSK_NO_UPDATE:-}" ]; then
+    NEW=$(version_of "$UPD")
+    OLD=$(version_of "$DATADIR")
+    if [ -n "$NEW" ] && [ "$NEW" != "$OLD" ] && [ "$(printf '%s\n%s\n' "$OLD" "$NEW" | sort -V | tail -n 1)" = "$NEW" ]; then
+        if [ -e "$UPD/.started" ] && [ ! -e "$UPD/.ok" ]; then
+            touch "$UPD/.bad"        # the last start of this version never became healthy
+        else
+            ROOT="$UPD"
+        fi
+    fi
+fi
+
+cd "$ROOT" 2>/dev/null || cd "$DATADIR"
+PYTHONPATH="$ROOT${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m osk.main "$@"
