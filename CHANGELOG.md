@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.1] - 2026-12-20
+
+### Fixed
+- `install.sh` now registers the keyboard as Plasma's virtual keyboard, so it opens on text fields in other apps without a manual step. It only fills in an empty setting (or this app's own earlier entry) and never replaces a keyboard you chose, and it starts the keyboard right away; Plasma takes over fully at the next login.
+
 ## [1.3.0] - 2026-12-20
 
 ### Added

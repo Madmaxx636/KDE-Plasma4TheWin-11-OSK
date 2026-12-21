@@ -64,6 +64,20 @@ for OLD in "kde-plasma4thewin-11:io.github.madmaxx636.Plasma4TheWin11" "win11-os
 done
 kbuildsycoca6 >/dev/null 2>&1 || true
 
+# Register as Plasma's virtual keyboard so it opens on text fields in other apps. An empty setting is
+# filled in; another keyboard the user picked is left alone.
+if command -v kwriteconfig6 >/dev/null 2>&1 && [ -n "${WAYLAND_DISPLAY:-}" ]; then
+    case "$(kwin_im)" in
+        "" | */$APPID.desktop)
+            kwriteconfig6 --file kwinrc --group Wayland --key InputMethod "$APP_DESKTOP"
+            qdbus6 org.kde.KWin /VirtualKeyboard org.freedesktop.DBus.Properties.Set \
+                org.kde.kwin.VirtualKeyboard enabled true >/dev/null 2>&1 || true
+            kwin_reload
+            REGISTERED=1 ;;
+        *) echo "Plasma's virtual keyboard is set to another entry; choose this one in System Settings → Keyboard → Virtual Keyboard." ;;
+    esac
+fi
+
 if [ ! -w /dev/uinput ]; then
     echo
     echo "NOTE: /dev/uinput isn't writable for you yet. Run once, then log out and back in:"
@@ -72,4 +86,10 @@ if [ ! -w /dev/uinput ]; then
     echo "  sudo udevadm control --reload && sudo udevadm trigger --sysname-match=uinput"
 fi
 case ":$PATH:" in *":$PREFIX/bin:"*) ;; *) echo "(~/.local/bin isn't on your PATH; the app menu entries still work.)" ;; esac
+if [ -n "${REGISTERED:-}" ]; then
+    # KWin starts its virtual keyboard when a session begins; until then run a copy so it works right away.
+    stop_running
+    (setsid "$PREFIX/bin/$PKG" --hidden >/dev/null 2>&1 &)
+    echo "Registered as Plasma's virtual keyboard (full integration starts at your next login)."
+fi
 echo "Installed. Open 'KDE-Plasma4TheWin-11-OSK' from the app menu, or run: $PREFIX/bin/$PKG"
