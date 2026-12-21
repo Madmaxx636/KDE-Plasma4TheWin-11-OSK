@@ -5,7 +5,7 @@ import shutil
 NAME = "KDE-Plasma4TheWin-11-OSK"                   # display name
 PKG = "kde-plasma4thewin-11-osk"                    # package, command, config and cache folders
 APP_ID = "io.github.madmaxx636.Plasma4TheWin11OSK"  # .desktop file and D-Bus service
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 URL = "https://github.com/Madmaxx636/KDE-Plasma4TheWin-11-OSK"
 
 CONFIG_DIR = os.path.expanduser(f"~/.config/{PKG}")

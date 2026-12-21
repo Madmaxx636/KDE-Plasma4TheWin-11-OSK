@@ -2,6 +2,14 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-20
+
+### Added
+- **The keyboard now works on the Plasma lock screen.** KWin hides ordinary windows there, and Qt can't create the "input panel" window KWin allows, so while the screen is locked the keyboard draws itself into one and passes taps back to the keyboard. It follows your *Show the touch keyboard* setting (touch or pen input, or always). Set `OSK_NO_LOCKSCREEN=1` to turn it off. Tested against a real KWin lock screen in a nested session (`make test-lockscreen`); not yet tried on a physical touch screen.
+
+### Fixed
+- The first letter typed into a password field on the lock screen was capitalised: the field's request for a capital arrived before it identified itself as a password field.
+
 ## [1.1.0] - 2026-12-20
 
 ### Added

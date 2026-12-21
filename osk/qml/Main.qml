@@ -263,6 +263,12 @@ Window {
             }
         }
         function onImDeactivated() { autoHide.restart(); }
+        function onAutoShiftCancel() {
+            if (win.autoShiftPending) {
+                win.mods &= ~1;
+                win.autoShiftPending = false;
+            }
+        }
         function onAutoShift() {
             if (!win.caps && (win.mods & 1) === 0) {
                 win.mods |= 1;          // capitalise the next letter, like Windows

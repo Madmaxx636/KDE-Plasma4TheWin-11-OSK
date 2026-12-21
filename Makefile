@@ -26,7 +26,7 @@ INSTALL_SYSTEM ?= yes
 
 BUILD := build
 
-.PHONY: all build install uninstall check test test-sway dist clean
+.PHONY: all build install uninstall check test test-sway test-lockscreen dist clean
 
 all: build
 
@@ -83,6 +83,10 @@ test-sway:
 	$${CONTAINER:-podman} build -q -t osk-sway tests/sway
 	$${CONTAINER:-podman} run --rm --device /dev/uinput -v "$(CURDIR):/w:ro" -v "$(CURDIR)/tests/sway:/t:ro" \
 	    osk-sway dbus-run-session -- bash /t/run.sh
+
+# Locks a throwaway nested KWin and checks the keyboard appears and takes a tap (see tests/lockscreen/run.sh)
+test-lockscreen:
+	tests/lockscreen/run.sh
 
 check: build test
 	python3 -m py_compile osk/*.py

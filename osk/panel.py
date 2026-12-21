@@ -68,7 +68,10 @@ class InputPanel:
         im.send(compositor, 0, struct.pack("<I", self.surface))                    # create_surface
         role = im.new_id()
         im.send(panel, 0, struct.pack("<II", role, self.surface))                  # get_input_panel_surface
-        im.send(role, 0, struct.pack("<II", output, 0))                            # set_toplevel(center_bottom)
+        if os.environ.get("OSK_PANEL_MODE", "overlay") == "overlay":     # KWin shows overlay panels without extra approval
+            im.send(role, 1)                                                       # set_overlay_panel
+        else:
+            im.send(role, 0, struct.pack("<II", output, 0))                        # set_toplevel(center_bottom)
         if self.seat is not None:
             im.handlers[self.seat] = self._seat_event
         self.ready = True
@@ -98,6 +101,10 @@ class InputPanel:
             self.buffers[index][2] = False
 
     # ---- showing ----
+    def prepare(self):
+        """Create the panel role ahead of time, so KWin can allow and show it when asked."""
+        return self.ready or self._init()
+
     def show(self):
         if self.shown or not (self.ready or self._init()):
             return self.shown
@@ -111,6 +118,7 @@ class InputPanel:
     def hide(self):
         if not self.shown:
             return
+        log("hide")
         self.shown = False
         self.timer.stop()
         self.im.send(self.surface, 1, struct.pack("<Iii", 0, 0, 0))               # attach(null)
@@ -144,6 +152,22 @@ class InputPanel:
         self.im.send(self.surface, 1, struct.pack("<Iii", buf, 0, 0))             # attach
         self.im.send(self.surface, 9, struct.pack("<iiii", 0, 0, w, h))           # damage_buffer
         self.im.send(self.surface, 6)                                              # commit
+
+    def debug_tap(self, x, y):
+        """Test hook (OSK_TEST_TAP): tap the screen at x, y using KWin's fake-input interface, which only
+        the input method's own connection may use. Lets tests/lockscreen press a key on the panel."""
+        fid = self.im.bind("org_kde_kwin_fake_input", 4)
+        if fid is None:
+            log("fake input not offered")
+            return
+        pack = struct.pack
+        def s(text):
+            data = text.encode() + b"\0"
+            return pack("<I", len(data)) + data + b"\0" * ((4 - len(data) % 4) % 4)
+        self.im.send(fid, 0, s("osk-test") + s("lock screen test"))                          # authenticate
+        QTimer.singleShot(300, lambda: self.im.send(fid, 9, pack("<ii", int(x * 256), int(y * 256))))   # motion_absolute
+        QTimer.singleShot(600, lambda: self.im.send(fid, 2, pack("<II", 0x110, 1)))          # press
+        QTimer.singleShot(700, lambda: self.im.send(fid, 2, pack("<II", 0x110, 0)))          # release
 
     # ---- taps on the panel, passed to the Qt window as mouse events ----
     def _seat_event(self, opcode, body):

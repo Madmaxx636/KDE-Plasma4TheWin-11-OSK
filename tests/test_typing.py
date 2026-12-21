@@ -191,6 +191,14 @@ class QmlLogic(unittest.TestCase):
         self.assertIn(("tap", "A", 1), self.k.log)
         self.assertEqual(self.prop("mods"), 0)
 
+    def test_password_field_cancels_a_capital_already_requested(self):
+        self.b.autoShift.emit()                      # the empty field asked for a capital first...
+        self.assertEqual(self.prop("mods"), 1)
+        self.b._set_private(False)
+        self.b._content_type(0x48, 0)                # ...then declared itself hidden text
+        self.assertEqual((self.prop("mods"), self.prop("autoShiftPending")), (0, False))
+        self.b._set_private(False)
+
     def test_tapping_shift_cancels_automatic_shift(self):
         self.b.autoShift.emit()
         self.call("modTapped", 1)
@@ -252,3 +260,64 @@ class QmlLogic(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LockPanel(unittest.TestCase):
+    """The lock-screen panel only appears when the user's setting allows the keyboard to open."""
+
+    def setUp(self):
+        from osk import system
+        old = os.environ.get("XDG_CURRENT_DESKTOP")
+        os.environ["XDG_CURRENT_DESKTOP"] = "KDE"          # these tests are about the Plasma behaviour
+        self.addCleanup(lambda: os.environ.pop("XDG_CURRENT_DESKTOP", None) if old is None else os.environ.__setitem__("XDG_CURRENT_DESKTOP", old))
+        self.system = system
+        self.b = Backend(FakeKbd())
+        self.b.settings.clear()
+        self.shown, self.hidden, self.forced = [], [], []
+        stub = type("Panel", (), {"prepare": lambda s: True, "show": lambda s: self.shown.append(1),
+                                  "hide": lambda s: self.hidden.append(1)})()
+        self.b.panel = stub
+        self.b.window = type("W", (), {"isVisible": lambda s: True, "setProperty": lambda s, *a: None,
+                                       "show": lambda s: None})()
+        self.b.im = object()                              # pretend Plasma's input-method link is up
+        self._would = True
+        self.orig = (system.kwin_force_activate, system.kwin_would_show)
+        system.kwin_force_activate = lambda: self.forced.append(1)
+        system.kwin_would_show = lambda: self._would
+        self.addCleanup(lambda: (setattr(system, "kwin_force_activate", self.orig[0]),
+                                 setattr(system, "kwin_would_show", self.orig[1]),
+                                 self.b.settings.clear(), self.b.settings.sync()))
+
+    def lock_and_focus(self):
+        self.b.locked = True
+        self.b._field_focus(True)
+        from PyQt6.QtTest import QTest
+        QTest.qWait(250)                                  # the panel is shown a moment after the request
+
+    def test_always_shows_on_the_lock_screen(self):
+        self.b.settings.setValue("showMode", "always")
+        self.lock_and_focus()
+        self.assertTrue(self.forced and self.shown)
+
+    def test_touch_mode_waits_for_touch_input(self):
+        self.b.settings.setValue("showMode", "touch")
+        self._would = False                               # last input was the mouse or keyboard
+        self.lock_and_focus()
+        self.assertFalse(self.forced or self.shown)
+        self._would = True                                # the user touched the screen
+        self.b._sync_panel()
+        from PyQt6.QtTest import QTest
+        QTest.qWait(250)
+        self.assertTrue(self.forced and self.shown)
+
+    def test_never_keeps_the_lock_screen_clear(self):
+        self.b.settings.setValue("showMode", "never")
+        self.b.im = None
+        self.lock_and_focus()
+        self.assertFalse(self.forced or self.shown)
+
+    def test_unlocking_hides_the_panel(self):
+        self.b.settings.setValue("showMode", "always")
+        self.lock_and_focus()
+        self.b.lockChanged(False)
+        self.assertTrue(self.hidden)

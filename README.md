@@ -142,7 +142,7 @@ Pick **Custom** under Sounds, then put WAV files in `~/.config/kde-plasma4thewin
 - There's no grammar checking. Apps with their own checker (LibreOffice, Firefox, KDE apps) still underline mistakes.
 - On Sway, if the only window with a text field closes and nothing else has focus, Sway doesn't tell input methods the field is gone, so the keyboard stays up. Use the hide button.
 - Handwriting recognition is built for printed text, so joined-up cursive often isn't recognised.
-- The lock screen: KDE itself doesn't show virtual keyboards there ([bug 467209](https://bugs.kde.org/show_bug.cgi?id=467209)). An experimental mirror (`OSK_LOCKSCREEN=1`) is in the code but KWin doesn't display it yet, so it is off.
+- Lock screen: KDE's own keyboards don't appear there ([bug 467209](https://bugs.kde.org/show_bug.cgi?id=467209)), so this keyboard draws itself in the one window type KWin allows. It was tested on a real KWin lock screen in a nested session, but not yet on a physical touch screen. Set `OSK_NO_LOCKSCREEN=1` to turn it off. It appears only when *Show the touch keyboard* allows it.
 - Voice typing and GIF search from Windows aren't included.
 
 ## Building packages
@@ -154,6 +154,7 @@ packaging/rpm/build-rpm.sh          # .rpm (inside Fedora)
 packaging/arch/build-arch.sh        # Arch package (inside Arch, as a normal user)
 make test                           # unit tests (no display needed)
 make test-sway                      # integration test against headless Sway in a container
+make test-lockscreen                # locks a nested KWin and checks the keyboard shows (needs kwin_wayland and spectacle)
 make dist                           # source tarball
 ```
 

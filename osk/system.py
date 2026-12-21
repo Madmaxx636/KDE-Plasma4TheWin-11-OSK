@@ -265,7 +265,10 @@ def set_kwin_input_method(command):
 
 def kwin_force_activate():
     """Ask KWin to allow and show the input panel now, as the lock screen's keyboard button does."""
-    _kwin_vk("forceActivate")
+    reply = _kwin_vk("forceActivate")
+    if os.environ.get("OSK_DEBUG"):
+        import sys
+        print("forceActivate ->", reply.type().name, reply.errorMessage() if hasattr(reply, "errorMessage") else "", file=sys.stderr, flush=True)
 
 
 def kwin_would_show():
