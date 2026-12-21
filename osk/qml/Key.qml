@@ -1,8 +1,10 @@
 import QtQuick
 import org.kde.kirigami as Kirigami
+import "layouts.js" as L
 
 Item {
     id: key
+    objectName: "key_" + (spec.c !== undefined ? spec.c : (spec.k || spec.cmd || ""))
     property var spec: ({})
     property var kb                   // keyboard state object (Main.qml)
     property real unitW
@@ -25,7 +27,14 @@ Item {
     readonly property bool focused: kb.gamepadActive && kb.focusRow === row && kb.focusCol === col
     readonly property bool dark: !isChar && !spec.light
     readonly property bool glyphShift: spec.mod === 1 && spec.glyph === "shift"
-    readonly property bool highlighted: (latched && !glyphShift) || focused
+    readonly property bool highlighted: (latched && !glyphShift) || focused || (down && !blank)
+    // what holding the key offers: its number, then accented forms (capitals while Shift is on)
+    readonly property var accents: {
+        if (!isLetter)
+            return [];
+        const list = L.accentsFor(spec.c).map(c => kb.upper ? c.toUpperCase() : c);
+        return list.length && spec.alt !== undefined ? [spec.alt].concat(list) : list;
+    }
     readonly property string soundKind: spec.k === "SPACE" ? "space" : spec.k === "BACKSPACE" ? "back"
                                       : spec.k === "ENTER" ? "enter" : (spec.c !== undefined || spec.k) ? "key" : "mod"
     readonly property real ts: kb.textScale
@@ -168,8 +177,10 @@ Item {
         gesturePolicy: key.spec.k ? TapHandler.WithinBounds : TapHandler.ReleaseWithinBounds
 
         onPressedChanged: {
-            if (pressed)
+            if (pressed) {
+                kb.accentOwner = null;          // pressing anything closes an open accent picker
                 kb.click(key.soundKind);
+            }
             if (!key.spec.k)
                 return;
             if (pressed) {
@@ -181,6 +192,10 @@ Item {
         }
         onTapped: if (!key.spec.k) kb.activate(key.spec)
         onLongPressed: {
+            if (key.accents.length) {
+                kb.accentOwner = key;
+                return;
+            }
             bubble.visible = true;
             bubbleTimer.restart();
             kb.typeChar(key.spec.alt || key.spec.s);

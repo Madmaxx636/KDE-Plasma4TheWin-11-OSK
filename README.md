@@ -19,6 +19,7 @@ This is an independent project. It isn't affiliated with or endorsed by Microsof
 - **Emoji and more**: emoji with search, kaomoji, symbols, and your clipboard history.
 - **Handwriting**: write with a pen or finger; neat printing is recognised offline.
 - **Your style**: twelve themes, adjustable size and text size, docked or floating, and eleven key-sound packs (or your own sounds).
+- **Windows-style details**: pressed keys light up, hold a letter for accents (é, ñ, ü…) and its number, and a hide button collapses the keyboard to a small tab.
 - **Fits in**: the Meta key shows your distribution's logo, and it never steals focus from the app you're typing in.
 
 ## Screenshots
@@ -83,7 +84,8 @@ Apps need Wayland text-input support to open the keyboard automatically, which Q
 | Action | How |
 |---|---|
 | Caps Lock | Double-tap Shift |
-| Number or symbol on a key | Long-press the key |
+| Number, or accents like é | Hold the letter, then tap your choice |
+| Hide the keyboard | The down-chevron in the top bar; tap the tab to bring it back |
 | Ctrl/Alt/Meta shortcuts | Tap the modifier, then the key |
 | Undo an autocorrection | Press Backspace straight after it |
 | Back to the keys from the emoji panel | Tap the dimmed keyboard |

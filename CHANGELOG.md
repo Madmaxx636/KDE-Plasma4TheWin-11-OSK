@@ -5,6 +5,9 @@ All notable changes to this project are listed here. Versions follow [Semantic V
 ## [1.1.0] - 2026-12-20
 
 ### Added
+- A **hide button** (the down chevron in the top bar) that shrinks the keyboard to a small tab at the bottom centre. Tap the tab, or tap a text field, to bring it back.
+- **Accent picker**: hold a letter such as `e` to choose its number or an accented form (è é ê ë ē ę), as on the Windows keyboard. Capitals follow Shift.
+- Pressed keys now light up in the theme's accent colour, like Windows.
 - **Win+Ctrl+O** shows and hides the keyboard, the same shortcut Windows uses. You can change it in System Settings → Shortcuts.
 - A proper application icon, in place of a generic keyboard icon.
 - An automated test suite (`make test`, 42 tests) covering typing help and autocorrect, Shift and modifier handling, the Plasma input-method protocol, key maps, layouts, themes, sounds and settings migration. It now runs on every push and before every release.

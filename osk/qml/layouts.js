@@ -6,6 +6,17 @@
 //   w: width in key units   label / icon: what the key shows
 //   gap: empty space in key units
 
+// Characters offered when a letter is held down, like the Windows touch keyboard.
+var ACCENTS = {
+    a: "àáâãäåāæ", c: "çćč", d: "ð", e: "èéêëēę", g: "ğ", i: "ìíîïī", l: "ł", n: "ñń",
+    o: "òóôõöøōœ", s: "śšß", t: "þ", u: "ùúûüū", y: "ýÿ", z: "žźż"
+};
+
+function accentsFor(ch) {
+    var list = ACCENTS[ch.toLowerCase()];
+    return list ? list.split("") : [];
+}
+
 function letters(row, hints) {
     return row.split("").map(function (ch, i) {
         return hints ? { c: ch, alt: hints[i] } : { c: ch };

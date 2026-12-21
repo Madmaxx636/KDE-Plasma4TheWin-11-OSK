@@ -41,6 +41,8 @@ Window {
     property bool symbolsMode: false
     property string view: "keys"    // keys | panel | sizetheme | sounds
     property string menu: ""        // "" | main | layout | more
+    property var accentOwner: null  // the key whose accent picker is open
+    property bool collapsed: false  // hidden down to a small tab at the bottom centre
     property bool searching: false
     property string searchText: ""
     property double lastShiftTap: 0
@@ -88,8 +90,10 @@ Window {
     readonly property real contentH: view === "panel" ? (searching ? keysH : peekH)
                                    : (view === "sizetheme" || view === "sounds") ? Math.max(fullH, keyH * 4.6) : keysH
 
-    width: effDocked ? Screen.width : keyboardW + 2 * sidePad
-    height: barH + panelH + contentH
+    readonly property real pillW: Math.round(keyH * 2.4)
+    readonly property real pillH: Math.round(barH * 1.2)
+    width: collapsed ? pillW : (effDocked ? Screen.width : keyboardW + 2 * sidePad)
+    height: collapsed ? pillH : barH + panelH + contentH
 
     function place() {
         if (!ready)
@@ -98,16 +102,26 @@ Window {
             floatX = Math.max(0, Math.min(Screen.width - width, floatX));
             floatY = Math.max(0, Math.min(Screen.height - height, floatY));
         }
-        osk.placeWindow(effDocked, height, floatX, floatY);
+        if (collapsed)
+            osk.placeWindow(false, height, Math.round((Screen.width - width) / 2), 0);
+        else
+            osk.placeWindow(effDocked, height, floatX, floatY);
     }
+    function collapse() {
+        openView("keys");
+        collapsed = true;
+    }
+    onCollapsedChanged: place()
     onReadyChanged: place()
     onHeightChanged: place()
     onEffDockedChanged: place()
     onWidthChanged: place()
     onVisibleChanged: {
         menu = "";
-        if (!visible)
+        if (!visible) {
             autoShown = false;
+            collapsed = false;
+        }
         updateGamepad();
     }
     onGamepadActiveChanged: updateGamepad()
@@ -239,6 +253,8 @@ Window {
         target: osk
         function onImActivated() {
             autoHide.stop();
+            if (win.collapsed && osk.showMode !== "never")
+                win.collapsed = false;      // tapping a text field brings it back
             if (osk.showMode === "never" || (osk.showMode === "touch" && !osk.kwinWouldShow()))
                 return;
             if (!win.visible) {
@@ -372,6 +388,7 @@ Window {
         id: bb
         property string icon
         property string glyph
+        property string keyicon          // a KeyIcon name (drawn, no icon theme needed)
         property bool active: false
         signal clicked
         width: win.barH * 1.1
@@ -385,6 +402,13 @@ Window {
             text: bb.glyph
             color: bb.active ? win.theme.accentText : win.theme.text
             font.pixelSize: win.barH * 0.5
+        }
+        KeyIcon {
+            visible: !!bb.keyicon
+            anchors.centerIn: parent
+            name: bb.keyicon
+            size: win.barH * 0.5
+            color: bb.active ? win.theme.accentText : win.theme.text
         }
         Kirigami.Icon {
             visible: !!bb.icon
@@ -402,8 +426,8 @@ Window {
         id: frame
         anchors.fill: parent
         color: (typeof win.theme.bg !== "string") ? "transparent" : win.theme.bg
-        radius: win.effDocked ? 0 : win.radius * 2
-        border.width: win.effDocked ? 0 : 1
+        radius: win.effDocked && !win.collapsed ? 0 : win.radius * 2
+        border.width: win.effDocked && !win.collapsed ? 0 : 1
         border.color: win.theme.keyBorder
         clip: true
 
@@ -419,7 +443,21 @@ Window {
             }
         }
 
+        // The collapsed tab: tap to bring the keyboard back
+        Item {
+            visible: win.collapsed
+            anchors.fill: parent
+            KeyIcon {
+                anchors.centerIn: parent
+                name: "up"
+                size: win.pillH * 0.6
+                color: win.theme.text
+            }
+            TapHandler { onTapped: win.collapsed = false }
+        }
+
         Column {
+            visible: !win.collapsed
             anchors.fill: parent
 
             ExpressivePanel {
@@ -524,6 +562,10 @@ Window {
                         onClicked: win.set("docked", "docked", !win.docked)
                     }
                     BarButton {
+                        keyicon: "down"
+                        onClicked: win.collapse()
+                    }
+                    BarButton {
                         icon: "window-close"
                         onClicked: { win.openView("keys"); osk.hide(); }
                     }
@@ -616,6 +658,58 @@ Window {
                 width: parent.width
                 height: win.view === "sizetheme" ? win.contentH : 0
                 visible: win.view === "sizetheme"
+            }
+        }
+
+        // ---- accent picker (held letter): a row of choices above the key, below it on the top row ----
+        Rectangle {
+            id: picker
+            readonly property var owner: win.accentOwner
+            readonly property var choices: owner ? owner.accents : []
+            readonly property real cellW: win.keyH * 0.85
+            property real px: 0
+            property real py: 0
+            visible: owner !== null
+            z: 25
+            x: px
+            y: py
+            width: choices.length * cellW + win.gap * 2
+            height: win.keyH * 0.95
+            radius: win.radius * 1.5
+            color: win.theme.dark ? "#2c2c2c" : "#fbfbfb"
+            border.width: 1
+            border.color: win.theme.dark ? "#33ffffff" : "#26000000"
+            onOwnerChanged: {
+                if (!owner)
+                    return;
+                const p = owner.mapToItem(frame, 0, 0);
+                px = Math.max(win.gap, Math.min(p.x + (owner.width - width) / 2, frame.width - width - win.gap));
+                py = owner.row === 0 ? p.y + owner.height : p.y - height;
+            }
+            Row {
+                anchors.centerIn: parent
+                Repeater {
+                    model: picker.choices
+                    Rectangle {
+                        id: choice
+                        required property string modelData
+                        width: picker.cellW
+                        height: picker.height - win.gap * 1.5
+                        radius: win.radius
+                        color: ct.pressed ? win.theme.accent : "transparent"
+                        Text {
+                            anchors.centerIn: parent
+                            text: choice.modelData
+                            color: ct.pressed ? win.theme.accentText : win.theme.text
+                            font.pixelSize: win.keyH * 0.4
+                        }
+                        TapHandler {
+                            id: ct
+                            onPressedChanged: if (pressed) win.click("key")
+                            onTapped: { win.accentOwner = null; win.typeChar(choice.modelData); }
+                        }
+                    }
+                }
             }
         }
 

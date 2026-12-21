@@ -180,6 +180,41 @@ class QmlLogic(unittest.TestCase):
         self.call("modTapped", 1)
         self.assertFalse(self.prop("caps"))
 
+    def key(self, ch):
+        def walk(it):
+            yield it
+            for c in it.childItems():
+                yield from walk(c)
+        return next(i for i in walk(self.w.contentItem()) if i.objectName() == "key_" + ch)
+
+    def test_collapse_shrinks_to_a_tab_and_restores(self):
+        full = (self.prop("width"), self.prop("height"))
+        self.call("collapse")
+        self.assertTrue(self.prop("collapsed"))
+        self.assertEqual(self.prop("width"), self.prop("pillW"))
+        self.assertLess(self.prop("height"), full[1])
+        self.b.im = object()                       # pretend Plasma's input-method link is up
+        self.addCleanup(setattr, self.b, "im", None)
+        self.b.imActivated.emit()                  # tapping a text field brings it back
+        self.assertFalse(self.prop("collapsed"))
+        self.assertEqual((self.prop("width"), self.prop("height")), full)
+
+    def test_held_letters_offer_accents(self):
+        e = [str(x) for x in self.key("e").property("accents").toVariant()]
+        self.assertEqual(e[0], "3")                # the number comes first
+        self.assertIn("é", e)
+        self.assertEqual(self.key("q").property("accents").toVariant(), [])
+
+    def test_accents_follow_shift(self):
+        self.call("modTapped", 1)
+        self.assertIn("É", [str(x) for x in self.key("e").property("accents").toVariant()])
+
+    def test_pressed_key_uses_accent_colour(self):
+        k = self.key("e")
+        self.assertFalse(k.property("highlighted"))
+        k.setProperty("down", True)
+        self.assertTrue(k.property("highlighted"))
+
     def test_key_size_follows_the_shorter_screen_side(self):
         s = QGuiApplication.primaryScreen().size()
         scale = self.prop("sizeScale")
