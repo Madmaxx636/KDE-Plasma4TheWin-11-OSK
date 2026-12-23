@@ -18,7 +18,7 @@ from PyQt6.QtCore import QLocale
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQml import QQmlApplicationEngine
 
-from . import appinfo, data, dictionaries, sounds, system, updater
+from . import appinfo, data, dictionaries, graphics, sounds, system, updater
 from .gamepad import Gamepads
 from .inputmethod import InputMethod, take_socket_fd
 from .inputmethod_v2 import InputMethodV2
@@ -885,6 +885,7 @@ def main():
     if im_fd is not None:
         os.environ.setdefault("WAYLAND_DISPLAY", "wayland-0")
     bus = QDBusConnection.sessionBus()
+    graphics.use_built_in_graphics()     # must come before Qt loads a graphics library
     app = QGuiApplication(sys.argv)
     app.setApplicationName(appinfo.PKG)
     app.setApplicationDisplayName(appinfo.NAME)

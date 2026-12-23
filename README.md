@@ -142,6 +142,7 @@ Pick **Custom** under Sounds, then put WAV files in `~/.config/kde-plasma4thewin
 
 - **Typing:** keys are typed through a virtual keyboard on `/dev/uinput`. The packages install a udev rule that gives the logged-in user access.
 - **Docking and focus:** the keyboard is a layer-shell surface, so it docks like a panel, reserves screen space, and never takes focus.
+- **Graphics:** on a laptop with an NVIDIA chip next to Intel or AMD graphics, the keyboard uses the built-in graphics only, and skips the video hardware check its sound library would make, so it doesn't hold the NVIDIA chip open. Set `OSK_ALLOW_NVIDIA=1` to turn this off.
 - **Opening on text fields:** Plasma launches the keyboard as its input method and tells it when a text field gains or loses focus. Emoji and accented letters are committed straight into the field through that connection. Without it, they're pasted through Klipper.
 - **Spelling and handwriting:** spelling uses Hunspell with your system dictionary, and handwriting uses Tesseract. Both run offline.
 - **Your data:** settings, learned words and recently used emoji are kept in `~/.config/kde-plasma4thewin-11-osk/`.

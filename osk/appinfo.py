@@ -5,7 +5,7 @@ import shutil
 NAME = "KDE-Plasma4TheWin-11-OSK"                   # display name
 PKG = "kde-plasma4thewin-11-osk"                    # package, command, config and cache folders
 APP_ID = "io.github.madmaxx636.Plasma4TheWin11OSK"  # .desktop file and D-Bus service
-VERSION = "1.3.1"
+VERSION = "1.3.2"
 # Ed25519 key that signs release checksums; the matching private key lives only in the release workflow's secrets
 UPDATE_PUBLIC_KEY = "a2b7f7031b9fc415c199de4a38a05a4d96cab750df66272cf0464e3ff4042d26"
 URL = "https://github.com/Madmaxx636/KDE-Plasma4TheWin-11-OSK"

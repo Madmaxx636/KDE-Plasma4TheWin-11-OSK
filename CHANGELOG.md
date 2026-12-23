@@ -2,6 +2,11 @@
 
 All notable changes to this project are listed here. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.3.2] - 2026-12-22
+
+### Fixed
+- On laptops with an NVIDIA chip next to Intel or AMD graphics, the keyboard no longer keeps the NVIDIA chip open while it runs, which got in the way of detaching a Surface Book's base. It now draws with the built-in graphics only, and skips the video hardware check its sound library used to make. `OSK_ALLOW_NVIDIA=1` restores the old behaviour. Not yet tried on a machine with an NVIDIA chip.
+
 ## [1.3.1] - 2026-12-20
 
 ### Fixed
